@@ -1,13 +1,77 @@
-// HDFilmCehennemi — film ve dizi; oynatıcı sayfası akış adresini bir JS değişkeninde hesaplıyor
-function kart(a) {
-  const baslik = yazi(a.html, 'strong.poster-title');
-  if (!baslik) return null;
-  return { id: yol(ozn(a, 'href')), title: baslik, type: 'movie', poster: gorsel(ilk(a.html, 'img')) };
-}
-const kartlar = html => tekil(sec(html, 'div.section-content a.poster').map(kart).filter(Boolean), x => x.id);
+// HDFilmCehennemi — film ve dizi.
+// Oynatıcı: hdfilmcehennemi.mobi "CloseLoad" (jwplayer). Akış adresi sayfada yazmıyor; sayfadaki n/j/hash
+// değerleriyle .../kn/ adresine POST atılıyor, yanıt tarayıcı parmak izinden türeyen anahtarla XOR'lanmış:
+// çözülünce 1. satır master.txt (HLS), 2. satır altyazı listesi (JSON). master.txt içinde iki ses izi var
+// ("Turkish" = Türkçe dublaj, "Original Audio" = orijinal ses); Vanta oynatıcısı bunları ses menüsünde gösterir.
+const BOLUM_HREF = /sezon-?(\d+)[/-]+bolum-?(\d+)/i;
 
-// Oynatıcı betiğini tarayıcı benzeri küçük bir ortamda çalıştırıp akış değişkenini okur.
-function oynaticiCoz(html, hostAdi) {
+function kart(a) {
+  const baslik = coz(ozn(a, 'title')) || yazi(a.html, 'strong.poster-title') || yazi(a.html, 'h2, h3, h4');
+  const href = ozn(a, 'href');
+  if (!baslik || !href) return null;
+  return {
+    id: yol(href),
+    title: baslik.replace(/\s+izle$/i, ''),
+    type: /\/dizi|yabancidiziizle|-sezon-/i.test(href) ? 'series' : 'movie',
+    poster: gorsel(ilk(a.html, 'img')),
+    year: yil(yazi(a.html, 'span')),
+    rating: puan(yazi(a.html, 'span.imdb')),
+  };
+}
+const kartlar = html => tekil(sec(html, 'a.poster').map(kart).filter(Boolean), x => x.id);
+
+// ---- CloseLoad oynatıcısı ---------------------------------------------------------------------
+// Sitenin kendi FNV benzeri özeti (3 tur) ve XOR çözücüsü — oynatıcı sayfasındaki knF/knC'nin aynısı.
+function knOzet(s) {
+  let h = 2166136261;
+  for (let r = 0; r < 3; r++) {
+    for (let i = 0; i < s.length; i++) {
+      h = h ^ s.charCodeAt(i);
+      h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;
+    }
+  }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function knCoz(hex, n, p) {
+  let o = '', ks = '';
+  for (let i = 0; i + 1 < hex.length; i += 2) {
+    if (i % 8 === 0) ks = knOzet(String(n) + '|' + i / 8 + '|' + p);
+    o += String.fromCharCode(parseInt(hex.substr(i, 2), 16) ^ parseInt(ks.substr(i % 8, 2), 16));
+  }
+  return o;
+}
+// Tarayıcıda e() = Object.prototype.toString(window) | (document) | typeof canvas.getContext
+const KN_ORTAM = '[object Window]|[object HTMLDocument]|function';
+
+async function closeLoad(embed, kaynak) {
+  const kok = new URL(embed).origin;
+  const html = await metin(embed, { referer: SITE + '/', headers: { Accept: 'text/html,application/xhtml+xml', 'Sec-Fetch-Dest': 'iframe' } });
+  const n = (/\bn\s*=\s*"([0-9a-f]{16,})"/.exec(html) || [])[1];
+  const j = (/\bj\s*=\s*"([0-9a-f]{16,})"/.exec(html) || [])[1];
+  const hash = (/hash\s*:\s*"([0-9a-f]+)"\s*,\s*s\s*:\s*"g"/.exec(html) || [])[1];
+  const knYol = (/url\s*:\s*"([^"]*\/kn\/)"/.exec(html) || [])[1];
+  const k = (/var\s+k\s*=\s*"([0-9a-f]+)"\s*;\s*function\s+f\(/.exec(paketAc(html)) || [])[1];
+  if (!n || !j || !hash || !knYol || !k) return eskiYerelKaynak(html, embed, kaynak);
+  const p = knOzet(n + '|' + k + '|' + KN_ORTAM);
+  const r = await istek(tam(knYol, embed), {
+    form: { hash, s: 'g', n, j, p, d: '1' }, referer: embed,
+    headers: { Origin: kok, 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/plain, */*; q=0.01' },
+  });
+  const cozuk = knCoz(String(r.body || '').replace(/[^0-9a-f]/g, ''), n, p);
+  const satir = cozuk.indexOf('\n');
+  const adres = (satir < 0 ? cozuk : cozuk.slice(0, satir)).trim();
+  if (!/^https?:\/\//.test(adres)) return eskiYerelKaynak(html, embed, kaynak);
+  const izler = satir < 0 ? [] : (jsonDene(cozuk.slice(satir + 1)) || []);
+  const altyazi = izler.filter(t => t && t.file && (!t.kind || t.kind === 'captions')).map(t => ({ label: t.label || 'Altyazı', file: tam(t.file, embed) }));
+  // "-dual-" adlı dosyalarda iki ses izi var: Türkçe dublaj + orijinal ses (oynatıcının ses menüsünden seçilir)
+  const dual = /[-_]dual[-_]/i.test(adres);
+  return [baglanti(adres, kaynak + (dual ? ' (Türkçe Dublaj + Orijinal ses)' : ''), {
+    referer: kok + '/', origin: kok, subtitles: altyazi,
+  })];
+}
+
+// Eski oynatıcı biçimi: adres bir JS değişkeninde hesaplanıyor (sources:[{file: değişken}]).
+function eskiYerelKaynak(html, url, kaynak) {
   const kodlar = betikler(html);
   let degisken = null;
   for (const b of kodlar) {
@@ -15,63 +79,36 @@ function oynaticiCoz(html, hostAdi) {
     const m = /sources:\s*\[\{\s*file:\s*([A-Za-z_$][\w$]*)\s*[,}]/.exec(temiz);
     if (m) { degisken = m[1]; break; }
   }
-  if (!degisken) return null;
+  if (!degisken) return [];
   const tanim = new RegExp('var\\s+' + degisken.replace(/\$/g, '\\$') + '\\s*=');
-  let kod = kodlar.find(b => tanim.test(b));
-  if (!kod) {
-    for (const b of kodlar) {
-      for (const m of b.matchAll(/eval\(function\(p,a,c,k,e,d\)[\s\S]*?\.split\('\|'\),0,\{\}\)\)/g)) {
-        const acik = paketAc(m[0]);
-        if (tanim.test(acik)) { kod = acik; break; }
-      }
-      if (kod) break;
-    }
-  }
-  if (!kod) return null;
+  const kod = kodlar.find(b => tanim.test(b)) || kodlar.map(b => paketAc(b)).find(b => tanim.test(b));
+  if (!kod) return [];
   try {
-    const konum = { hostname: hostAdi, host: hostAdi, href: 'https://' + hostAdi + '/', protocol: 'https:' };
+    const hostAdi = new URL(url).hostname;
+    const konum = { hostname: hostAdi, host: hostAdi, href: url, protocol: 'https:' };
     const pencere = { location: konum, atob, btoa };
     pencere.self = pencere.window = pencere;
     const f = new Function('window', 'self', 'location', 'atob', 'btoa', 'host', 'document', 'navigator',
       kod + '\n;return typeof ' + degisken + " !== 'undefined' ? String(" + degisken + ') : null;');
     const v = f(pencere, pencere, konum, atob, btoa, undefined, undefined, { userAgent: UA });
-    return v && /^https?:/.test(v) ? v : null;
+    const kok = new URL(url).origin;
+    return v && /^https?:/.test(v) ? [baglanti(v, kaynak, { referer: kok + '/', origin: kok })] : [];
   } catch (_) {
-    return null;
+    return [];
   }
-}
-
-async function yerelKaynak(kaynak, url) {
-  const html = await metin(url, { referer: SITE + '/' });
-  const betik = betikler(html).find(b => b.includes('sources:')) || '';
-  let adres = oynaticiCoz(html, sadeHost(url) ? new URL(url).hostname : '');
-  if (!adres) {
-    const link = (/file_link="([^"]+)"/.exec(paketAc(betik)) || [])[1];
-    if (link) { try { adres = atob(link); } catch (_) {} }
-  }
-  if (!adres) return [];
-  const altyazi = [];
-  const iz = betik.includes('tracks: [') ? betik.split('tracks: [')[1].split(']')[0] : '';
-  for (const m of iz.matchAll(/\{[^}]*\}/g)) {
-    const o = m[0];
-    const al = k => ((new RegExp('["\']?' + k + '["\']?\\s*:\\s*["\']([^"\']+)["\']').exec(o)) || [])[1] || '';
-    if (al('kind') === 'captions' && al('file')) altyazi.push({ label: al('label') || 'Altyazı', file: tam(al('file').replace(/\\\//g, '/'), url) });
-  }
-  return [baglanti(adres, kaynak, { referer: SITE + '/', subtitles: altyazi })];
 }
 
 globalThis.extension = {
   async home() {
     return vitrin([
-      ['Yeni Eklenen Filmler', '/'],
-      ['Yeni Eklenen Diziler', '/yabancidiziizle-2'],
-      ['Tavsiye Filmler', '/category/tavsiye-filmler-izle2'],
+      ['Yeni Eklenenler', '/'],
+      ['Filmler', '/category/film-izle-2/'],
+      ['Diziler', '/yabancidiziizle-15/'],
       ['IMDB 7+ Filmler', '/imdb-7-puan-uzeri-filmler'],
-      ['En Çok Beğenilenler', '/en-cok-begenilen-filmleri-izle'],
-      ['Aksiyon Filmleri', '/tur/aksiyon-filmleri-izleyin-3'],
-      ['Komedi Filmleri', '/tur/komedi-filmlerini-izleyin-1'],
-      ['Korku Filmleri', '/tur/korku-filmlerini-izle-2/'],
-      ['Bilim Kurgu Filmleri', '/tur/bilim-kurgu-filmlerini-izleyin-2'],
+      ['Tavsiye Filmler', '/category/tavsiye-filmler-izle2'],
+      ['Aksiyon', '/tur/aksiyon-filmleri-izleyin-3'],
+      ['Komedi', '/tur/komedi-filmlerini-izleyin-1'],
+      ['Korku', '/tur/korku-filmlerini-izle-2/'],
     ], async adres => kartlar(await metin(adres)));
   },
 
@@ -88,29 +125,28 @@ globalThis.extension = {
 
   async details(item) {
     const html = await metin(item.id);
-    const afisler = sec(html, 'aside.post-info-poster img.lazyload');
-    const dizi = !!ilk(html, 'div.seasons');
+    const afisler = sec(html, 'aside.post-info-poster img');
+    const h1 = ilk(html, 'h1.section-title') || ilk(html, 'h1');
     const d = {
-      title: yazi(html, 'h1.section-title').replace(/\s+izle.*$/i, '') || item.title,
-      type: dizi ? 'series' : 'movie',
-      poster: gorsel(afisler[afisler.length - 1]) || item.poster,
-      genres: sec(html, 'div.post-info-genres a').map(a => coz(a.text).trim()).filter(Boolean),
-      year: sayi(yazi(html, 'div.post-info-year-country a')) || 0,
-      description: yazi(html, 'article.post-info-content > p'),
-      rating: puan(yazi(html, 'div.post-info-imdb-rating span').split('(')[0]),
+      title: ((h1 && (kendiMetni(h1.html) || coz(h1.text))) || item.title).replace(/\s+izle.*$/i, ''),
+      poster: gorsel(afisler[afisler.length - 1]) || tam(ozn(ilk(html, "meta[property='og:image']"), 'content')) || item.poster,
+      genres: tekil(sec(html, "div.post-info-genres a[href*='/tur/'], div.post-info-genres a").map(a => coz(a.text).trim()).filter(Boolean), x => x),
+      year: sayi(yazi(html, 'div.post-info-year-country a')) || item.year || 0,
+      description: yazi(html, 'article.post-info-content > p') || coz(ozn(ilk(html, "meta[name='description']"), 'content')),
+      rating: puan(yazi(html, 'div.post-info-imdb-rating span').split('(')[0]) || item.rating || 0,
       episodes: [],
     };
-    if (dizi) {
-      d.episodes = tekil(sec(html, 'div.seasons-tab-content a[href]').map(a => {
-        const ad = yazi(a.html, 'h4');
-        if (!ad) return null;
-        return {
-          id: yol(ozn(a, 'href')), title: ad,
-          season: sayi((/(\d+)\. ?Sezon/.exec(ad) || [])[1]) || 1,
-          episode_num: sayi((/(\d+)\. ?Bölüm/.exec(ad) || [])[1]),
-        };
-      }).filter(Boolean), b => b.id).sort((a, b) => a.season - b.season || a.episode_num - b.episode_num);
+    const bolumler = [];
+    for (const a of sec(html, 'div.seasons-tab-content a[href], a.mini-poster[href]')) {
+      const href = tam(ozn(a, 'href'));
+      const ad = yazi(a.html, 'h4.mini-poster-title') || yazi(a.html, 'h4') || coz(ozn(a, 'title'));
+      const m = BOLUM_HREF.exec(href);
+      const metinS = (/(\d+)\.\s*Sezon/i.exec(ad) || [])[1], metinB = (/(\d+)\.\s*Bölüm/i.exec(ad) || [])[1];
+      if (!m && !metinB) continue;
+      bolumler.push({ id: yol(href), title: ad, season: +(m ? m[1] : metinS || 1), episode_num: +(m ? m[2] : metinB) });
     }
+    d.type = bolumler.length || ilk(html, 'div.seasons') ? 'series' : 'movie';
+    d.episodes = tekil(bolumler, b => b.id).sort((a, b) => a.season - b.season || a.episode_num - b.episode_num);
     return d;
   },
 
@@ -118,22 +154,33 @@ globalThis.extension = {
     const sayfa = tam(bolum ? bolum.id : item.id);
     const html = await metin(sayfa);
     const isler = [];
+    // Kaynak düğmeleri dil gruplarında: div.alternative-links[data-lang] > button.alternative-link[data-video]
     for (const grup of sec(html, 'div.alternative-links')) {
       const dil = ozn(grup, 'data-lang').toUpperCase();
       for (const b of sec(grup.html, 'button.alternative-link')) {
-        const kaynak = (coz(b.text).replace('(HDrip Xbet)', '').trim() + ' ' + dil).trim();
         const vid = ozn(b, 'data-video');
         if (!vid) continue;
+        const kaynak = [coz(b.text).replace('(HDrip Xbet)', '').trim(), dil].filter(Boolean).join(' ') || AD;
         isler.push((async () => {
           const api = await metin('/video/' + vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });
           let iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
           if (!iframe) return [];
-          if (iframe.includes('?rapidrame_id=')) iframe = SITE + '/playerr/' + iframe.split('?rapidrame_id=')[1];
           iframe = tam(iframe);
-          const yerel = await yerelKaynak(kaynak, iframe).catch(() => []);
-          return yerel.length ? yerel : genelCozucu(iframe, SITE + '/', kaynak);
+          const l = await closeLoad(iframe, kaynak).catch(() => []);
+          if (l.length) return l;
+          // Eski biçim: ?rapidrame_id= → site içi /playerr/ sayfası
+          if (iframe.includes('?rapidrame_id=')) {
+            const eski = await closeLoad(SITE + '/playerr/' + iframe.split('?rapidrame_id=')[1], kaynak).catch(() => []);
+            if (eski.length) return eski;
+          }
+          return genelCozucu(iframe, SITE + '/', kaynak);
         })());
       }
+    }
+    // Sayfada doğrudan gömülü oynatıcı varsa
+    for (const f of sec(html, 'iframe[data-src], iframe[src]')) {
+      const src = tam(ozn(f, 'data-src') || ozn(f, 'src'));
+      if (/\/video\/embed\//.test(src)) isler.push(closeLoad(src, AD).catch(() => []));
     }
     return birlestir(await Promise.allSettled(isler));
   },
