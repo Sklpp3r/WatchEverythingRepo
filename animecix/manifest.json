@@ -1,0 +1,17 @@
+{
+  "id": "animecix",
+  "name": "AnimeciX",
+  "version": "1.0.0",
+  "description": "Türkçe altyazılı anime dizileri ve filmleri",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=animecix.tv&sz=128",
+  "baseUrl": "https://animecix.tv",
+  "supportedTypes": [
+    "anime",
+    "movie"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fullhdfilmizlesene",
+  "name": "FullHDFilmizlesene",
+  "version": "1.0.0",
+  "description": "En yeni filmler Full HD",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=www.fullhdfilmizlesene.now&sz=128",
+  "baseUrl": "https://www.fullhdfilmizlesene.now",
+  "supportedTypes": [
+    "movie"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

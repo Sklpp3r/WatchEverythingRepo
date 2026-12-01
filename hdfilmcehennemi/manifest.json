@@ -1,0 +1,17 @@
+{
+  "id": "hdfilmcehennemi",
+  "name": "HDFilmCehennemi",
+  "version": "1.0.0",
+  "description": "HD film ve dizi arşivi",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=www.hdfilmcehennemi.nl&sz=128",
+  "baseUrl": "https://www.hdfilmcehennemi.nl",
+  "supportedTypes": [
+    "movie",
+    "series"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

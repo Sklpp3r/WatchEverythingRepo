@@ -1,0 +1,16 @@
+{
+  "id": "dizilla",
+  "name": "Dizilla",
+  "version": "1.0.0",
+  "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=dizilla.la&sz=128",
+  "baseUrl": "https://dizilla.la",
+  "supportedTypes": [
+    "series"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

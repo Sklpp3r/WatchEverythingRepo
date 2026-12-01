@@ -1,0 +1,17 @@
+{
+  "id": "dizigom",
+  "name": "DiziGom",
+  "version": "1.0.0",
+  "description": "Yabancı diziler Türkçe altyazılı, Full HD",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=dizigom2.biz&sz=128",
+  "baseUrl": "https://dizigom2.biz",
+  "supportedTypes": [
+    "series",
+    "movie"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

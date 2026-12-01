@@ -1,0 +1,16 @@
+{
+  "id": "dizimom",
+  "name": "DiziMom",
+  "version": "1.0.0",
+  "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=www.dizidad.com&sz=128",
+  "baseUrl": "https://www.dizidad.com",
+  "supportedTypes": [
+    "series"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

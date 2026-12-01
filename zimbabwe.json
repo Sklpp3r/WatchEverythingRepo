@@ -1,0 +1,175 @@
+{
+  "name": "Zimbabwe Türkçe Eklentiler",
+  "description": "Zimbabwe Player için Türkçe film, dizi ve anime eklentileri (Cloudstream-Lykia'dan uyarlandı)",
+  "plugins": [
+    {
+      "id": "animecix",
+      "name": "AnimeciX",
+      "version": "1.0.0",
+      "description": "Türkçe altyazılı anime dizileri ve filmleri",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=animecix.tv&sz=128",
+      "baseUrl": "https://animecix.tv",
+      "supportedTypes": [
+        "anime",
+        "movie"
+      ],
+      "config": {
+        "script": "animecix/main.js"
+      }
+    },
+    {
+      "id": "dizibal",
+      "name": "DiziBal",
+      "version": "1.0.0",
+      "description": "Yabancı dizi, film ve anime arşivi",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizibal.org&sz=128",
+      "baseUrl": "https://dizibal.org",
+      "supportedTypes": [
+        "series",
+        "movie",
+        "anime"
+      ],
+      "config": {
+        "script": "dizibal/main.js"
+      }
+    },
+    {
+      "id": "dizibol",
+      "name": "DiziBol",
+      "version": "1.0.0",
+      "description": "Yabancı dizi, film ve anime arşivi",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizibol.org&sz=128",
+      "baseUrl": "https://dizibol.org",
+      "supportedTypes": [
+        "series",
+        "movie",
+        "anime"
+      ],
+      "config": {
+        "script": "dizibol/main.js"
+      }
+    },
+    {
+      "id": "dizipal",
+      "name": "DiziPal",
+      "version": "1.0.0",
+      "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizipal3010.com&sz=128",
+      "baseUrl": "https://dizipal3010.com",
+      "supportedTypes": [
+        "series",
+        "movie",
+        "anime"
+      ],
+      "config": {
+        "script": "dizipal/main.js"
+      }
+    },
+    {
+      "id": "dizigom",
+      "name": "DiziGom",
+      "version": "1.0.0",
+      "description": "Yabancı diziler Türkçe altyazılı, Full HD",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizigom2.biz&sz=128",
+      "baseUrl": "https://dizigom2.biz",
+      "supportedTypes": [
+        "series",
+        "movie"
+      ],
+      "config": {
+        "script": "dizigom/main.js"
+      }
+    },
+    {
+      "id": "dizimom",
+      "name": "DiziMom",
+      "version": "1.0.0",
+      "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=www.dizidad.com&sz=128",
+      "baseUrl": "https://www.dizidad.com",
+      "supportedTypes": [
+        "series"
+      ],
+      "config": {
+        "script": "dizimom/main.js"
+      }
+    },
+    {
+      "id": "dizilla",
+      "name": "Dizilla",
+      "version": "1.0.0",
+      "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizilla.la&sz=128",
+      "baseUrl": "https://dizilla.la",
+      "supportedTypes": [
+        "series"
+      ],
+      "config": {
+        "script": "dizilla/main.js"
+      }
+    },
+    {
+      "id": "fullhdfilmizlesene",
+      "name": "FullHDFilmizlesene",
+      "version": "1.0.0",
+      "description": "En yeni filmler Full HD",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=www.fullhdfilmizlesene.now&sz=128",
+      "baseUrl": "https://www.fullhdfilmizlesene.now",
+      "supportedTypes": [
+        "movie"
+      ],
+      "config": {
+        "script": "fullhdfilmizlesene/main.js"
+      }
+    },
+    {
+      "id": "hdfilmcehennemi",
+      "name": "HDFilmCehennemi",
+      "version": "1.0.0",
+      "description": "HD film ve dizi arşivi",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=www.hdfilmcehennemi.nl&sz=128",
+      "baseUrl": "https://www.hdfilmcehennemi.nl",
+      "supportedTypes": [
+        "movie",
+        "series"
+      ],
+      "config": {
+        "script": "hdfilmcehennemi/main.js"
+      }
+    },
+    {
+      "id": "sezonlukdizi",
+      "name": "SezonlukDizi",
+      "version": "1.0.0",
+      "description": "Güncel ve eski diziler, dublaj ve altyazılı",
+      "author": "Eren",
+      "language": "tr",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=sezonlukdizi.cc&sz=128",
+      "baseUrl": "https://sezonlukdizi.cc",
+      "supportedTypes": [
+        "series"
+      ],
+      "config": {
+        "script": "sezonlukdizi/main.js"
+      }
+    }
+  ]
+}

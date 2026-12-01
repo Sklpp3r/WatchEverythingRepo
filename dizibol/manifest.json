@@ -1,0 +1,18 @@
+{
+  "id": "dizibol",
+  "name": "DiziBol",
+  "version": "1.0.0",
+  "description": "Yabancı dizi, film ve anime arşivi",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=dizibol.org&sz=128",
+  "baseUrl": "https://dizibol.org",
+  "supportedTypes": [
+    "series",
+    "movie",
+    "anime"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

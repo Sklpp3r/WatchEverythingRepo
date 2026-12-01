@@ -1,0 +1,16 @@
+{
+  "id": "sezonlukdizi",
+  "name": "SezonlukDizi",
+  "version": "1.0.0",
+  "description": "Güncel ve eski diziler, dublaj ve altyazılı",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=sezonlukdizi.cc&sz=128",
+  "baseUrl": "https://sezonlukdizi.cc",
+  "supportedTypes": [
+    "series"
+  ],
+  "config": {
+    "script": "main.js"
+  }
+}

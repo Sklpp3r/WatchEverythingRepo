@@ -1,0 +1,75 @@
+{
+  "name": "Zimbabwe Türkçe Eklentiler",
+  "description": "Zimbabwe Player için Türkçe film, dizi ve anime eklentileri (Cloudstream-Lykia'dan uyarlandı)",
+  "author": "Eren",
+  "plugins": [
+    {
+      "id": "animecix", "name": "AnimeciX", "version": "1.0.0",
+      "baseUrl": "https://animecix.tv",
+      "supportedTypes": ["anime", "movie"],
+      "description": "Türkçe altyazılı anime dizileri ve filmleri"
+    },
+    {
+      "id": "dizibal", "name": "DiziBal", "version": "1.0.0",
+      "baseUrl": "https://dizibal.org",
+      "supportedTypes": ["series", "movie", "anime"],
+      "libs": ["pilavyer"],
+      "description": "Yabancı dizi, film ve anime arşivi"
+    },
+    {
+      "id": "dizibol", "name": "DiziBol", "version": "1.0.0", "source": "dizibal",
+      "baseUrl": "https://dizibol.org",
+      "supportedTypes": ["series", "movie", "anime"],
+      "libs": ["pilavyer"],
+      "description": "Yabancı dizi, film ve anime arşivi"
+    },
+    {
+      "id": "dizipal", "name": "DiziPal", "version": "1.0.0",
+      "baseUrl": "https://dizipal3010.com",
+      "supportedTypes": ["series", "movie", "anime"],
+      "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı"
+    },
+    {
+      "id": "dizigom", "name": "DiziGom", "version": "1.0.0",
+      "baseUrl": "https://dizigom2.biz",
+      "supportedTypes": ["series", "movie"],
+      "libs": ["pilavyer"],
+      "description": "Yabancı diziler Türkçe altyazılı, Full HD"
+    },
+    {
+      "id": "dizimom", "name": "DiziMom", "version": "1.0.0",
+      "baseUrl": "https://www.dizidad.com",
+      "supportedTypes": ["series"],
+      "libs": ["md5", "cryptojs"],
+      "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar"
+    },
+    {
+      "id": "dizilla", "name": "Dizilla", "version": "1.0.0",
+      "baseUrl": "https://dizilla.la",
+      "supportedTypes": ["series"],
+      "libs": ["contentx"],
+      "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p"
+    },
+    {
+      "id": "fullhdfilmizlesene", "name": "FullHDFilmizlesene", "version": "1.0.0",
+      "baseUrl": "https://www.fullhdfilmizlesene.now",
+      "supportedTypes": ["movie"],
+      "libs": ["paket"],
+      "description": "En yeni filmler Full HD"
+    },
+    {
+      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.0.0",
+      "baseUrl": "https://www.hdfilmcehennemi.nl",
+      "supportedTypes": ["movie", "series"],
+      "libs": ["paket"],
+      "description": "HD film ve dizi arşivi"
+    },
+    {
+      "id": "sezonlukdizi", "name": "SezonlukDizi", "version": "1.0.0",
+      "baseUrl": "https://sezonlukdizi.cc",
+      "supportedTypes": ["series"],
+      "libs": ["paket", "aes"],
+      "description": "Güncel ve eski diziler, dublaj ve altyazılı"
+    }
+  ]
+}
