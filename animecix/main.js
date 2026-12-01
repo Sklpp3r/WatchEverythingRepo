@@ -1,4 +1,4 @@
-// AnimeciX — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// AnimeciX — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/animecix.js üzerinde yapın.
 (() => {
 'use strict';

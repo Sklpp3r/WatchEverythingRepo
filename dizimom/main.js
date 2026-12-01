@@ -1,4 +1,4 @@
-// DiziMom — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// DiziMom — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizimom.js üzerinde yapın.
 (() => {
 'use strict';

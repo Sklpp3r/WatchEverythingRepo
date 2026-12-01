@@ -1,4 +1,4 @@
-// HDFilmCehennemi — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';

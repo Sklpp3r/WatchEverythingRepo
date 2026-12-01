@@ -28,7 +28,7 @@ for (const e of ayar.plugins) {
   };
   const parcalar = ['temel', ...(e.libs || [])].map(l => `// ===== _ortak/${l}.js =====\n` + ortak(l));
   const kod = [
-    `// ${e.name} — Zimbabwe Player eklentisi (sürüm ${e.version})`,
+    `// ${e.name} — Vanta eklentisi (sürüm ${e.version})`,
     `// Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/${kaynakAdi}.js üzerinde yapın.`,
     `(() => {`,
     `'use strict';`,

@@ -1,13 +1,17 @@
-# Zimbabwe Türkçe Eklentiler
+# Vanta Türkçe Eklentiler
 
-Zimbabwe Player için Türkçe film, dizi ve anime eklentileri. [Cloudstream-Lykia](https://github.com/JustSadY/Cloudstream-Lykia) eklentilerinden Zimbabwe'nin JS eklenti biçimine uyarlandı.
+Vanta için Türkçe film, dizi ve anime eklentileri.
 
 ## Kurulum
 
-Uygulamada **Eklentiler → Depo ekle** alanına bu deponun adresini yazın:
+Vanta'da **Eklentiler → Depo ekle** alanına şu adreslerden birini yapıştırın:
 
 ```
-github.com/<kullanici>/<depo>
+https://raw.githubusercontent.com/Sklpp3r/WatchEverythingRepo/main/zimbabwe.json
+```
+
+```
+Sklpp3r/WatchEverythingRepo
 ```
 
 Depodaki eklentiler listelenir; istediklerinizi tek tek **İndir**'e basarak kurun.
@@ -27,14 +31,14 @@ Depodaki eklentiler listelenir; istediklerinizi tek tek **İndir**'e basarak kur
 | FullHDFilmizlesene | fullhdfilmizlesene.now | Film | RapidVid, VidMoxy, TRsTX, Sobreatsesuyp, TurboImgz | ⚠ Site Cloudflare doğrulaması istiyor |
 | HDFilmCehennemi | hdfilmcehennemi.nl | Film, dizi | Kendi oynatıcısı (JS ile çözülür) | ⚠ Site Cloudflare doğrulaması istiyor |
 
-\* SezonlukDizi'de Pixel ve VidMoly kaynakları site tarafında reCAPTCHA istiyor, atlanıyor. Site Windows-1254 kodlaması kullandığı için uygulama sayfayı UTF-8 sanıp Türkçe karakterleri bozabilir (uygulamanın `host.request`'i yanıtı karakter kümesine göre çözmeli).
+\* SezonlukDizi'de Pixel ve VidMoly kaynakları site tarafında reCAPTCHA istiyor, atlanıyor. Site Windows-1254 kodlaması kullandığı için Vanta sayfayı UTF-8 sanıp Türkçe karakterleri bozabilir (Vanta'nın `host.request`'i yanıtı karakter kümesine göre çözmeli).
 
-Cloudflare uyarılı eklentiler kod olarak tamam; site doğrulamayı kaldırırsa ya da uygulamaya Cloudflare çerezi desteği eklenirse çalışır. Engel durumunda uygulamada "site Cloudflare doğrulaması istiyor" hatası görünür.
+Cloudflare uyarılı eklentiler kod olarak tamam; site doğrulamayı kaldırırsa ya da Vanta'ya Cloudflare çerezi desteği eklenirse çalışır. Engel durumunda Vanta'da "site Cloudflare doğrulaması istiyor" hatası görünür.
 
 ## Klasör düzeni
 
 ```
-zimbabwe.json            depo dizini (uygulama bunu okur)
+zimbabwe.json            depo dizini (Vanta bunu okur)
 <eklenti>/manifest.json  eklenti bilgisi
 <eklenti>/main.js        derlenmiş eklenti kodu (kaynak + ortak kitaplık)
 kaynak/                  düzenlenecek kaynak kodlar
@@ -43,14 +47,14 @@ kaynak/                  düzenlenecek kaynak kodlar
   <eklenti>.js           eklentiye özel kod
 gelistirme/
   derle.js               kaynak/ → <eklenti>/main.js + zimbabwe.json
-  test.js                eklentiyi uygulamaya kurmadan dener (uygulamanın host API'sini taklit eder)
+  test.js                eklentiyi Vanta'ya kurmadan dener (Vanta'nın host API'sini taklit eder)
 ```
 
 ## Alan adı değişince
 
 1. `kaynak/eklentiler.json` içinde eklentinin `baseUrl`'ini yeni adresle değiştirin ve `version`'ı artırın (ör. `1.0.1`).
 2. `node gelistirme/derle.js`
-3. Depoya yükleyin. Uygulamada eklentinin yanında **Güncelle** çıkar.
+3. Depoya yükleyin. Vanta'da eklentinin yanında **Güncelle** çıkar.
 
 Eklentiler sitenin yönlendirmesini takip eder ve içerik kimliklerini alan adından bağımsız (yalnız yol) saklar; kütüphanedeki kayıtlar alan adı değişince bozulmaz.
 
@@ -65,4 +69,4 @@ node gelistirme/test.js dizipal search "breaking"   # arama
 node gelistirme/test.js dizipal detay /dizi/tracker/
 ```
 
-`HTTP_LOG=1` istekleri, `DEBUG=1` eklentinin hata ayıklama günlüklerini gösterir. Test aracı uygulamanın `src/core/plugin/prelude.js` dosyasını kullanır; başka bir yerdeyse `PRELUDE=<yol>` verin.
+`HTTP_LOG=1` istekleri, `DEBUG=1` eklentinin hata ayıklama günlüklerini gösterir. Test aracı Vanta'nın `src/core/plugin/prelude.js` dosyasını kullanır; başka bir yerdeyse `PRELUDE=<yol>` verin.

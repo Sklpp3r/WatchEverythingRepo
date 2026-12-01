@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zimbabwe eklenti test aracı. Uygulamadaki QuickJS motorunun host API'sini (prelude.js +
+// Vanta eklenti test aracı. Uygulamadaki QuickJS motorunun host API'sini (prelude.js +
 // __native_* işlevleri) Node üzerinde taklit eder; eklentiyi uygulamaya kurmadan dener.
 //
 // Kullanım:

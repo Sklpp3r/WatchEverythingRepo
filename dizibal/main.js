@@ -1,4 +1,4 @@
-// DiziBal — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// DiziBal — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizibal.js üzerinde yapın.
 (() => {
 'use strict';

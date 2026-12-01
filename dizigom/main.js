@@ -1,4 +1,4 @@
-// DiziGom — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// DiziGom — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizigom.js üzerinde yapın.
 (() => {
 'use strict';

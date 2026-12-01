@@ -1,4 +1,4 @@
-// SezonlukDizi — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// SezonlukDizi — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/sezonlukdizi.js üzerinde yapın.
 (() => {
 'use strict';

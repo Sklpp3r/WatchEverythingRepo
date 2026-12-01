@@ -1,4 +1,4 @@
-// FullHDFilmizlesene — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// FullHDFilmizlesene — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/fullhdfilmizlesene.js üzerinde yapın.
 (() => {
 'use strict';

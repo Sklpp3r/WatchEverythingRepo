@@ -1,4 +1,4 @@
-// DiziPal — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// DiziPal — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';

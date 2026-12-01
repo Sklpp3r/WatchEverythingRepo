@@ -1,4 +1,4 @@
-// DiziBol — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// DiziBol — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizibal.js üzerinde yapın.
 (() => {
 'use strict';

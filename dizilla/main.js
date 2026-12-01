@@ -1,4 +1,4 @@
-// Dizilla — Zimbabwe Player eklentisi (sürüm 1.0.0)
+// Dizilla — Vanta eklentisi (sürüm 1.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizilla.js üzerinde yapın.
 (() => {
 'use strict';
