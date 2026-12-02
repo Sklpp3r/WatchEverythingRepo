@@ -114,9 +114,14 @@ const pEkle = (u, p) => (p ? u + (u.includes('?') ? '&' : '?') + 'p=' + encodeUR
 async function npOynatici(embed, etiket) {
   const html = await metin(embed, { referer: SITE + '/' });
   const i = html.search(/window\.NP_CONFIG\s*=/);
-  if (i < 0) return genelCozucu(embed, SITE + '/', etiket);
+  if (i < 0) {
+    const g = await genelCozucu(embed, SITE + '/', etiket).catch(() => []);
+    if (g.length) return g;
+    const baslik = ((/<title>([^<]*)/i.exec(html) || [])[1] || '').trim();
+    throw new Error(AD + ': oynatıcı sayfası beklenen veriyi içermiyor (' + sadeHost(embed) + ', ' + html.length + ' bayt' + (baslik ? ', "' + baslik.slice(0, 60) + '"' : '') + ')');
+  }
   const cfg = jsonDene(dengeliJson(html, html.indexOf('{', i)) || '');
-  if (!cfg || !cfg.sources) return [];
+  if (!cfg || !cfg.sources) throw new Error(AD + ': NP_CONFIG okunamadı (' + sadeHost(embed) + ')');
   const kok = new URL(embed).origin;
   const p = kapiDegeri(html, cfg.gate);
   const altyazi = (cfg.subtitles || []).filter(s => s.url).map(s => ({ label: s.label || s.lang || 'Altyazı', file: pEkle(tam(s.url, embed), p) }));
@@ -221,8 +226,12 @@ globalThis.extension = {
     for (const s of (v.sources || []).filter(s => s && s.href && !s.on && yol(tam(s.href)) !== yol(tam(adres)))) {
       sayfalar.push(sayfa(s.href, { referer: tam(adres) }));
     }
-    const adresler = (await Promise.allSettled(sayfalar.map(p => p.then(gomuluAdres))))
-      .map(r => (r.status === 'fulfilled' ? r.value : '')).filter(Boolean);
+    const sonuc = await Promise.allSettled(sayfalar.map(p => p.then(gomuluAdres)));
+    const adresler = sonuc.map(r => (r.status === 'fulfilled' ? r.value : '')).filter(Boolean);
+    if (!adresler.length) {
+      const h = sonuc.find(r => r.status === 'rejected');
+      throw h ? h.reason : new Error(AD + ': sayfada şifreli oynatıcı verisi bulunamadı (' + html.length + ' bayt)');
+    }
     const gomululer = tekil(adresler, x => x);
     const isler = gomululer.map((u, i) => npOynatici(u, gomululer.length > 1 ? AD + ' ' + (i + 1) : AD));
     return birlestir(await Promise.allSettled(isler));

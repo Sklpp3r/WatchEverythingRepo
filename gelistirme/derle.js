@@ -35,6 +35,7 @@ for (const e of ayar.plugins) {
     `// Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/${kaynakAdi}.js üzerinde yapın.`,
     `(() => {`,
     `'use strict';`,
+    `const VARSAYILAN_TABAN = ${JSON.stringify(e.baseUrl)};`,
     ...parcalar,
     `// ===== ${kaynakAdi}.js =====`,
     fs.readFileSync(path.join(KAYNAK, kaynakAdi + '.js'), 'utf8'),

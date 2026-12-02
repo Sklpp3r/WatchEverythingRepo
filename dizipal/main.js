@@ -1,11 +1,23 @@
-// DiziPal — Vanta eklentisi (sürüm 2.1.0)
+// DiziPal — Vanta eklentisi (sürüm 2.1.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
+const VARSAYILAN_TABAN = "https://dizipal1600.com";
 // ===== _ortak/temel.js =====
 // ---- Ortak yardımcılar (her eklentiye derleme sırasında eklenir) ---------------------
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-const TABAN = String(host.manifest.baseUrl || '').replace(/\/+$/, '');
+// Uygulamanın verdiği adres (alanlar.json / reportBaseUrl) bu eklentinin sitesine ait değilse yok sayılır:
+// "dizipal1600.com" → "dizipal", "www.hdfilmcehennemi.nl" → "hdfilmcehennemi" gibi site anahtarı eşleşmeli.
+const siteAnahtari = u => { try { return new URL(u).hostname.replace(/^www\./, '').split('.')[0].replace(/\d+$/, '').toLowerCase(); } catch (_) { return ''; } };
+const TABAN = (() => {
+  const verilen = String(host.manifest.baseUrl || '').replace(/\/+$/, '');
+  const varsayilan = typeof VARSAYILAN_TABAN === 'string' ? VARSAYILAN_TABAN.replace(/\/+$/, '') : '';
+  if (varsayilan && verilen && siteAnahtari(verilen) !== siteAnahtari(varsayilan)) {
+    try { if (typeof log === 'function') log('[' + host.manifest.name + '] uygulamanın verdiği adres yok sayıldı: ' + verilen + ' (beklenen ' + varsayilan + ')'); } catch (_) {}
+    return varsayilan;
+  }
+  return verilen || varsayilan;
+})();
 const AD = host.manifest.name;
 // Sitenin şu anki adresi. Site alan adı değiştirip yönlendirirse kendiliğinden güncellenir.
 let SITE = TABAN;
@@ -42,7 +54,7 @@ class CloudflareHatasi extends Error {}
 const kayit = (...a) => { try { if (typeof log === 'function') log(a.join(' ')); } catch (_) {} };
 /** Site yeni alan adına taşındıysa SITE'yi günceller ve (destekleniyorsa) uygulamaya bildirir. */
 function adresDegisti(yeni) {
-  if (!yeni || yeni === SITE) return;
+  if (!yeni || yeni === SITE || siteAnahtari(yeni) !== siteAnahtari(TABAN)) return;
   SITE = yeni;
   try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(yeni); } catch (_) {}
 }
@@ -182,7 +194,14 @@ async function genelCozucu(url, referer, kaynak) {
   return l;
 }
 /** Bağlantı listelerini birleştirir, tekrarları atar. */
-const birlestir = listeler => tekil([].concat(...listeler.map(x => (x && x.status ? (x.status === 'fulfilled' ? x.value : []) : x) || [])), x => x.url);
+/** Promise.allSettled sonuçlarını birleştirir. Hiç bağlantı çıkmadıysa ilk hatayı fırlatır (sessizce boş dönmez). */
+function birlestir(listeler) {
+  const out = tekil([].concat(...listeler.map(x => (x && x.status ? (x.status === 'fulfilled' ? x.value : []) : x) || [])), x => x && x.url);
+  const hatalar = listeler.filter(x => x && x.status === 'rejected').map(x => x.reason);
+  for (const h of hatalar) kayit('[' + AD + '] kaynak hatası: ' + String((h && h.message) || h).slice(0, 300));
+  if (!out.length && hatalar.length) throw hatalar[0] instanceof Error ? hatalar[0] : new Error(String(hatalar[0]));
+  return out;
+}
 const kacisiCoz = s => String(s || '').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\//g, '/').replace(/\\"/g, '"');
 
 /** text içinde start konumundaki '[' ya da '{' ile başlayan JSON değerini dengeli parantezle keser. */
@@ -319,9 +338,14 @@ const pEkle = (u, p) => (p ? u + (u.includes('?') ? '&' : '?') + 'p=' + encodeUR
 async function npOynatici(embed, etiket) {
   const html = await metin(embed, { referer: SITE + '/' });
   const i = html.search(/window\.NP_CONFIG\s*=/);
-  if (i < 0) return genelCozucu(embed, SITE + '/', etiket);
+  if (i < 0) {
+    const g = await genelCozucu(embed, SITE + '/', etiket).catch(() => []);
+    if (g.length) return g;
+    const baslik = ((/<title>([^<]*)/i.exec(html) || [])[1] || '').trim();
+    throw new Error(AD + ': oynatıcı sayfası beklenen veriyi içermiyor (' + sadeHost(embed) + ', ' + html.length + ' bayt' + (baslik ? ', "' + baslik.slice(0, 60) + '"' : '') + ')');
+  }
   const cfg = jsonDene(dengeliJson(html, html.indexOf('{', i)) || '');
-  if (!cfg || !cfg.sources) return [];
+  if (!cfg || !cfg.sources) throw new Error(AD + ': NP_CONFIG okunamadı (' + sadeHost(embed) + ')');
   const kok = new URL(embed).origin;
   const p = kapiDegeri(html, cfg.gate);
   const altyazi = (cfg.subtitles || []).filter(s => s.url).map(s => ({ label: s.label || s.lang || 'Altyazı', file: pEkle(tam(s.url, embed), p) }));
@@ -426,8 +450,12 @@ globalThis.extension = {
     for (const s of (v.sources || []).filter(s => s && s.href && !s.on && yol(tam(s.href)) !== yol(tam(adres)))) {
       sayfalar.push(sayfa(s.href, { referer: tam(adres) }));
     }
-    const adresler = (await Promise.allSettled(sayfalar.map(p => p.then(gomuluAdres))))
-      .map(r => (r.status === 'fulfilled' ? r.value : '')).filter(Boolean);
+    const sonuc = await Promise.allSettled(sayfalar.map(p => p.then(gomuluAdres)));
+    const adresler = sonuc.map(r => (r.status === 'fulfilled' ? r.value : '')).filter(Boolean);
+    if (!adresler.length) {
+      const h = sonuc.find(r => r.status === 'rejected');
+      throw h ? h.reason : new Error(AD + ': sayfada şifreli oynatıcı verisi bulunamadı (' + html.length + ' bayt)');
+    }
     const gomululer = tekil(adresler, x => x);
     const isler = gomululer.map((u, i) => npOynatici(u, gomululer.length > 1 ? AD + ' ' + (i + 1) : AD));
     return birlestir(await Promise.allSettled(isler));
