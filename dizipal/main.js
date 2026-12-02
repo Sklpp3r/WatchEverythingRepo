@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.1.6)
+// DiziPal — Vanta eklentisi (sürüm 2.1.7)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -139,6 +139,19 @@ const gorsel = (img, base) => {
   }
   return '';
 };
+// ---- Kalıcı küçük önbellek: uygulama host.cache sunuyorsa onu (diskte), yoksa bu runtime'ın belleğini kullanır.
+const BELLEK = new Map();
+async function onbellekAl(k) {
+  try { if (host.cache && typeof host.cache.get === 'function') { const v = await host.cache.get(AD + ':' + k); if (v != null) return typeof v === 'string' ? jsonDene(v) || v : v; } } catch (_) {}
+  const b = BELLEK.get(k);
+  return b && b.son > Date.now() ? b.v : null;
+}
+async function onbellekYaz(k, v, sn) {
+  BELLEK.set(k, { v, son: Date.now() + (sn || 3600) * 1000 });
+  if (BELLEK.size > 200) BELLEK.delete(BELLEK.keys().next().value);
+  try { if (host.cache && typeof host.cache.set === 'function') await host.cache.set(AD + ':' + k, JSON.stringify(v), sn || 3600); } catch (_) {}
+}
+
 /** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
 function bannerBul(html, afis) {
   html = String(html || '');
@@ -271,11 +284,16 @@ async function guncelAdres() {
   return false;
 }
 async function sayfa(u, o) {
+  // Aynı sayfa detay, ön yükleme ve oynatmada yeniden istenmesin: GET'ler aynı başlıkla, 10 dk bellekte.
+  o = Object.assign({ referer: SITE + '/', sakla: 600 }, o);
   try { return await metin(u, o); } catch (e) {
     if (e instanceof CloudflareHatasi || !(await guncelAdres())) throw e;
     return metin(u, o);
   }
 }
+
+// AMP önbelleği afişleri AVIF olarak veriyor (uygulama açamıyor); asıl görsel sunucusunu kullan.
+const duzAfis = u => String(u || '').replace(/^https?:\/\/[^/]+\.cdn\.ampproject\.org\/i\/s\//, 'https://').replace(/\?v=[\d.]+$/, '');
 
 // ---- Kartlar -----------------------------------------------------------------------------
 const turu = u => (/^\/movies\//.test(yol(u)) ? 'movie' : 'series');
@@ -433,7 +451,7 @@ globalThis.extension = {
           id: '/' + x.used_slug,
           title: coz(x.object_name || '').trim(),
           type: /^movies\//.test(x.used_slug) ? 'movie' : 'series',
-          poster: x.object_poster_url || '',
+          poster: duzAfis(x.object_poster_url),
           year: +x.object_release_year || 0,
           rating: puan(x.object_related_imdb_point),
         })), x => x.id);
