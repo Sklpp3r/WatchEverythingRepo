@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.1.2)
+// DiziPal — Vanta eklentisi (sürüm 2.1.4)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -358,6 +358,13 @@ async function npOynatici(embed, etiket) {
   if (!cfg || !cfg.sources) throw new Error(AD + ': NP_CONFIG okunamadı (' + sadeHost(embed) + ')');
   const kok = new URL(embed).origin;
   const p = kapiDegeri(html, cfg.gate);
+  // Oynatıcı açılınca sayfa track.php'ye haber veriyor (v = iframe kimliği, h = base64(site)); sunucu akışı buna göre açıyor olabilir.
+  const vid = (/[?&]v=([^&#]+)/.exec(embed) || [])[1];
+  if (vid) {
+    await metin(kok + '/track.php?v=' + vid + '&h=' + encodeURIComponent(btoa(SITE + '/')), {
+      referer: embed, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: '*/*' }, hataSerbest: true,
+    }).catch(() => '');
+  }
   const altyazi = (cfg.subtitles || []).filter(s => s.url).map(s => ({ label: s.label || s.lang || 'Altyazı', file: pEkle(tam(s.url, embed), p) }));
   return cfg.sources.filter(s => s.master).map(s => {
     const ad = cfg.sources.length > 1 ? etiket + ' · ' + (s.title || s.kind) : etiket;
