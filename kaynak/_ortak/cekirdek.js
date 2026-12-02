@@ -13,5 +13,23 @@
     YAYIN = emit ? l => { if (!l || !l.url || gonderilen.has(l.url)) return; gonderilen.add(l.url); try { emit(l); } catch (_) {} } : null;
     try { return await asilLinks.call(this, item, bolum, ctx); } finally { YAYIN = onceki; }
   };
+  // details() banner vermediyse, detay sayfasının (bellekteki) HTML'inden geniş arka plan görselini bul.
+  const asilDetails = e.details;
+  e.details = async function (item) {
+    const d = await asilDetails.apply(this, arguments);
+    try {
+      if (d && !d.banner && item && item.id) {
+        const hedef = tam(item.id) + '\n';
+        for (const [k, v] of UCUSTA) {
+          if (!k.startsWith(hedef)) continue;
+          const r = await v.p;
+          const b = r && r.status < 400 ? bannerBul(r.body, d.poster || item.poster) : '';
+          if (b) d.banner = b;
+          break;
+        }
+      }
+    } catch (_) {}
+    return d;
+  };
   e.__api = 2;
 })();

@@ -1,4 +1,4 @@
-// HDFilmCehennemi — Vanta eklentisi (sürüm 1.3.0)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.3.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';
@@ -139,6 +139,21 @@ const gorsel = (img, base) => {
   }
   return '';
 };
+/** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
+function bannerBul(html, afis) {
+  html = String(html || '');
+  const aday = [];
+  for (const m of html.matchAll(/\\?"(?:backdrop|backdrop_?url|backdropUrl|backdrop_path|background|background_?image|banner|cover_?image|fanart|hero_?image)\\?"\s*:\s*\\?"(https?:[^"\\]+)/gi)) aday.push(m[1]);
+  for (const m of html.matchAll(/background(?:-image)?\s*:\s*url\(\s*(?:&quot;|['"])?([^'")&]+)/gi)) aday.push(m[1]);
+  for (const el of sec(html, 'img[class*="backdrop"], img[class*="banner"], img[class*="cover"], img[class*="hero"], img[src*="backdrop"], img[data-src*="backdrop"], [class*="backdrop"] img, [class*="hero"] img')) aday.push(gorsel(el));
+  for (const m of html.matchAll(/["'(](https?:\/\/[^"'()\s]+\/(?:backdrops?|banners?|covers?|fanart|slider|w1280|w1920|original)\/[^"'()\s]+?\.(?:jpe?g|webp|png))/gi)) aday.push(m[1]);
+  const og = ozn(ilk(html, "meta[property='og:image']"), 'content');
+  if (og) aday.push(og);
+  const afisAdi = String(afis || '').split('?')[0].split('/').pop();
+  return aday.map(u => tam(coz(String(u).trim()))).find(u => /^https?:/.test(u)
+    && !/poster|logo|avatar|icon|favicon|\/thumb|\/list\//i.test(u)
+    && (!afisAdi || u.split('?')[0].split('/').pop() !== afisAdi)) || '';
+}
 /** Sayfadaki JSON-LD nesneleri (@graph açılmış). */
 function jsonLd(html) {
   const out = [];
@@ -534,6 +549,24 @@ globalThis.extension = {
     const onceki = YAYIN;
     YAYIN = emit ? l => { if (!l || !l.url || gonderilen.has(l.url)) return; gonderilen.add(l.url); try { emit(l); } catch (_) {} } : null;
     try { return await asilLinks.call(this, item, bolum, ctx); } finally { YAYIN = onceki; }
+  };
+  // details() banner vermediyse, detay sayfasının (bellekteki) HTML'inden geniş arka plan görselini bul.
+  const asilDetails = e.details;
+  e.details = async function (item) {
+    const d = await asilDetails.apply(this, arguments);
+    try {
+      if (d && !d.banner && item && item.id) {
+        const hedef = tam(item.id) + '\n';
+        for (const [k, v] of UCUSTA) {
+          if (!k.startsWith(hedef)) continue;
+          const r = await v.p;
+          const b = r && r.status < 400 ? bannerBul(r.body, d.poster || item.poster) : '';
+          if (b) d.banner = b;
+          break;
+        }
+      }
+    } catch (_) {}
+    return d;
   };
   e.__api = 2;
 })();

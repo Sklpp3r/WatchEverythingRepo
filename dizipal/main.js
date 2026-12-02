@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.2.0)
+// DiziPal — Vanta eklentisi (sürüm 2.1.6)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -139,6 +139,21 @@ const gorsel = (img, base) => {
   }
   return '';
 };
+/** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
+function bannerBul(html, afis) {
+  html = String(html || '');
+  const aday = [];
+  for (const m of html.matchAll(/\\?"(?:backdrop|backdrop_?url|backdropUrl|backdrop_path|background|background_?image|banner|cover_?image|fanart|hero_?image)\\?"\s*:\s*\\?"(https?:[^"\\]+)/gi)) aday.push(m[1]);
+  for (const m of html.matchAll(/background(?:-image)?\s*:\s*url\(\s*(?:&quot;|['"])?([^'")&]+)/gi)) aday.push(m[1]);
+  for (const el of sec(html, 'img[class*="backdrop"], img[class*="banner"], img[class*="cover"], img[class*="hero"], img[src*="backdrop"], img[data-src*="backdrop"], [class*="backdrop"] img, [class*="hero"] img')) aday.push(gorsel(el));
+  for (const m of html.matchAll(/["'(](https?:\/\/[^"'()\s]+\/(?:backdrops?|banners?|covers?|fanart|slider|w1280|w1920|original)\/[^"'()\s]+?\.(?:jpe?g|webp|png))/gi)) aday.push(m[1]);
+  const og = ozn(ilk(html, "meta[property='og:image']"), 'content');
+  if (og) aday.push(og);
+  const afisAdi = String(afis || '').split('?')[0].split('/').pop();
+  return aday.map(u => tam(coz(String(u).trim()))).find(u => /^https?:/.test(u)
+    && !/poster|logo|avatar|icon|favicon|\/thumb|\/list\//i.test(u)
+    && (!afisAdi || u.split('?')[0].split('/').pop() !== afisAdi)) || '';
+}
 /** Sayfadaki JSON-LD nesneleri (@graph açılmış). */
 function jsonLd(html) {
   const out = [];
@@ -256,16 +271,11 @@ async function guncelAdres() {
   return false;
 }
 async function sayfa(u, o) {
-  // Aynı sayfa detay, ön yükleme ve oynatmada yeniden istenmesin: GET'ler aynı başlıkla, 10 dk bellekte.
-  o = Object.assign({ referer: SITE + '/', sakla: 600 }, o);
   try { return await metin(u, o); } catch (e) {
     if (e instanceof CloudflareHatasi || !(await guncelAdres())) throw e;
     return metin(u, o);
   }
 }
-
-// AMP önbelleği afişleri AVIF olarak veriyor (uygulama açamıyor); asıl görsel sunucusunu kullan.
-const duzAfis = u => String(u || '').replace(/^https?:\/\/[^/]+\.cdn\.ampproject\.org\/i\/s\//, 'https://').replace(/\?v=[\d.]+$/, '');
 
 // ---- Kartlar -----------------------------------------------------------------------------
 const turu = u => (/^\/movies\//.test(yol(u)) ? 'movie' : 'series');
@@ -423,7 +433,7 @@ globalThis.extension = {
           id: '/' + x.used_slug,
           title: coz(x.object_name || '').trim(),
           type: /^movies\//.test(x.used_slug) ? 'movie' : 'series',
-          poster: duzAfis(x.object_poster_url),
+          poster: x.object_poster_url || '',
           year: +x.object_release_year || 0,
           rating: puan(x.object_related_imdb_point),
         })), x => x.id);
@@ -500,6 +510,24 @@ globalThis.extension = {
     const onceki = YAYIN;
     YAYIN = emit ? l => { if (!l || !l.url || gonderilen.has(l.url)) return; gonderilen.add(l.url); try { emit(l); } catch (_) {} } : null;
     try { return await asilLinks.call(this, item, bolum, ctx); } finally { YAYIN = onceki; }
+  };
+  // details() banner vermediyse, detay sayfasının (bellekteki) HTML'inden geniş arka plan görselini bul.
+  const asilDetails = e.details;
+  e.details = async function (item) {
+    const d = await asilDetails.apply(this, arguments);
+    try {
+      if (d && !d.banner && item && item.id) {
+        const hedef = tam(item.id) + '\n';
+        for (const [k, v] of UCUSTA) {
+          if (!k.startsWith(hedef)) continue;
+          const r = await v.p;
+          const b = r && r.status < 400 ? bannerBul(r.body, d.poster || item.poster) : '';
+          if (b) d.banner = b;
+          break;
+        }
+      }
+    } catch (_) {}
+    return d;
   };
   e.__api = 2;
 })();
