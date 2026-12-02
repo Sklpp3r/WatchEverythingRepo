@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.0.0)
+// DiziPal — Vanta eklentisi (sürüm 2.0.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -178,24 +178,27 @@ const PAROLA = '3hPn4uCjTVtfYWcjIcoJQ4cL1WWk1qxXI39egLYOmNv6IblA7eKJz68uU3eLzux1
 const GIRIS = 'https://t.ly/dizipalgiris';
 
 // ---- Alan adı: site sürekli numara değiştiriyor (dizipal1600 → 1601 …) ----------------------
-let adresBulundu = false;
-async function adresiGuncelle() {
-  if (adresBulundu) return;
-  adresBulundu = true;
-  try {
-    const r = await istek(SITE + '/', { followRedirects: true });
-    if (r.status < 400) return; // istek() yönlendirmeyi SITE'ye zaten işledi
-  } catch (e) { if (e instanceof CloudflareHatasi) return; }
-  // Site açılmadıysa giriş kısaltmasından güncel numarayı bul.
+// Eski numaralar yenisine yönlendiriyor; istek() bunu SITE'ye kendisi işler. Site hiç açılmazsa
+// (alan adı kapanmışsa) güncel numara giriş kısaltmasından bulunur ve istek bir kez tekrarlanır.
+let girisDenendi = false;
+async function guncelAdres() {
+  if (girisDenendi) return false;
+  girisDenendi = true;
   try {
     const r = await host.request({ url: GIRIS, method: 'GET', headers: { 'User-Agent': UA }, followRedirects: false });
     const hedef = decodeURIComponent((r.headers && (r.headers.location || r.headers.Location)) || r.url || '');
     const no = (/dizipal\s*\+?(\d{3,5})/i.exec(hedef) || [])[1];
-    if (no) SITE = 'https://dizipal' + no + '.com';
-    else if (/^https?:\/\/(www\.)?dizipal\d+\./i.test(hedef)) SITE = new URL(hedef).origin;
+    const yeni = no ? 'https://dizipal' + no + '.com' : /^https?:\/\/(www\.)?dizipal\d+\./i.test(hedef) ? new URL(hedef).origin : '';
+    if (yeni && yeni !== SITE) { SITE = yeni; return true; }
   } catch (_) {}
+  return false;
 }
-const sayfa = async (u, o) => { await adresiGuncelle(); return metin(u, o); };
+async function sayfa(u, o) {
+  try { return await metin(u, o); } catch (e) {
+    if (e instanceof CloudflareHatasi || !(await guncelAdres())) throw e;
+    return metin(u, o);
+  }
+}
 
 // ---- Kartlar -----------------------------------------------------------------------------
 const turu = u => (/^\/movies\//.test(yol(u)) ? 'movie' : 'series');
@@ -222,7 +225,7 @@ const hexB64 = h => btoa(String(h || '').replace(/[^0-9a-f]/gi, '').match(/../g)
 async function sifreCoz(enc, parola) {
   const anahtar = await host.pbkdf2({ password: parola || PAROLA, salt: enc.salt, saltEncoding: 'hex', iterations: 999, keyLength: 32, hash: 'SHA512' });
   const duz = await host.aesCbcDecryptRaw({ payload: enc.ciphertext, key: anahtar, iv: hexB64(enc.iv) });
-  return tam(kacisiCoz(String(duz || '').trim().replace(/^"|"$/g, '')));
+  return tam(kacisiCoz(String(duz || '').trim().replace(/^"|"$/g, '')).replace(/^:\/\//, 'https://'));
 }
 async function gomuluAdres(html) {
   const v = oynaticiVerisi(html);
@@ -309,7 +312,24 @@ globalThis.extension = {
   },
 
   async search(q) {
-    return kartlar(await sayfa('/arama-yap?s=' + encodeURIComponent(q.trim())));
+    q = q.trim();
+    try {
+      const j = jsonDene(await sayfa('/api/mj', {
+        method: 'POST', body: JSON.stringify({ action: 'searchContent', params: [q] }), referer: SITE + '/',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*', Origin: SITE },
+      }));
+      if (j && Array.isArray(j.result)) {
+        return tekil(j.result.filter(x => /^(series|movies)\//.test(x.used_slug || '')).map(x => ({
+          id: '/' + x.used_slug,
+          title: coz(x.object_name || '').trim(),
+          type: /^movies\//.test(x.used_slug) ? 'movie' : 'series',
+          poster: x.object_poster_url || '',
+          year: +x.object_release_year || 0,
+          rating: puan(x.object_related_imdb_point),
+        })), x => x.id);
+      }
+    } catch (e) { if (e instanceof CloudflareHatasi) throw e; }
+    return kartlar(await sayfa('/arama-yap?s=' + encodeURIComponent(q)));
   },
 
   async details(item) {
