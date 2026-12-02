@@ -1,4 +1,4 @@
-// HDFilmCehennemi — Vanta eklentisi (sürüm 1.2.1)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.2.2)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';
@@ -49,6 +49,7 @@ function yol(u) {
 }
 
 class CloudflareHatasi extends Error {}
+const CF_COZULEN = new Set();
 
 // ---- Çekirdek: istek birleştirme, süre ölçümü, alan adı bildirimi (API 2) ---------------------
 const kayit = (...a) => { try { if (typeof log === 'function') log(a.join(' ')); } catch (_) {} };
@@ -97,6 +98,15 @@ async function istek(url, o) {
     if (a.origin === new URL(SITE).origin && a.origin !== b.origin && a.pathname === b.pathname) adresDegisti(b.origin);
   } catch (_) {}
   if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body)) {
+    // Uygulama Cloudflare çözücüsü sunuyorsa alan adı başına bir kez çöz ve isteği tekrarla.
+    const ah = sadeHost(hedef);
+    if (typeof host.solveChallenge === 'function' && !o.__cfDenendi && !CF_COZULEN.has(ah)) {
+      CF_COZULEN.add(ah);
+      try {
+        await host.solveChallenge(hedef);
+        return istek(url, Object.assign({}, o, { __cfDenendi: true }));
+      } catch (_) {}
+    }
     throw new CloudflareHatasi(AD + ': site Cloudflare doğrulaması istiyor, şu an açılamıyor (' + sadeHost(hedef) + ')');
   }
   return r;
@@ -398,6 +408,7 @@ async function rapidrame(embed, kaynak) {
   return [baglanti(adres, kaynak, { referer: kok + '/', subtitles: tekil(altyazi, x => x.file) })];
 }
 
+const tuzakMi = b => ozn(b, 'aria-hidden') === 'true' || 'inert' in (b.attrs || {}) || ozn(b, 'tabindex') === '-1' || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(ozn(b, 'style'));
 const coz_ = t => coz(t).replace('(HDrip Xbet)', '').trim();
 /** Gömülü adresi türüne göre çözer; aynı adres bir links() çağrısında bir kez çözülür. */
 function cozucu() {
@@ -479,7 +490,7 @@ globalThis.extension = {
     const isler = [];
     // Sayfaya gömülü (varsayılan) oynatıcı hemen çözülmeye başlar; düğme API'lerini beklemez.
     const varsayilan = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
-    const ilkDugme = ilk(html, 'div.alternative-links button.alternative-link');
+    const ilkDugme = sec(html, 'div.alternative-links button.alternative-link').find(b => !tuzakMi(b));
     if (varsayilan) {
       const ad = ilkDugme ? coz_(ilkDugme.text) : AD;
       isler.push(cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), [ad, (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase()].filter(Boolean).join(' ') || AD));
@@ -489,7 +500,8 @@ globalThis.extension = {
       const dil = ozn(grup, 'data-lang').toUpperCase();
       for (const b of sec(grup.html, 'button.alternative-link')) {
         const vid = ozn(b, 'data-video');
-        if (!vid) continue;
+        // Tuzak düğmeler: sitede görünmez (aria-hidden / inert / tabindex=-1) ve başka bir filmi açar.
+        if (!vid || tuzakMi(b)) continue;
         const kaynak = [coz_(b.text), dil].filter(Boolean).join(' ') || AD;
         isler.push((async () => {
           const api = await metin('/video/' + vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });

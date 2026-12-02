@@ -138,6 +138,7 @@ async function rapidrame(embed, kaynak) {
   return [baglanti(adres, kaynak, { referer: kok + '/', subtitles: tekil(altyazi, x => x.file) })];
 }
 
+const tuzakMi = b => ozn(b, 'aria-hidden') === 'true' || 'inert' in (b.attrs || {}) || ozn(b, 'tabindex') === '-1' || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(ozn(b, 'style'));
 const coz_ = t => coz(t).replace('(HDrip Xbet)', '').trim();
 /** Gömülü adresi türüne göre çözer; aynı adres bir links() çağrısında bir kez çözülür. */
 function cozucu() {
@@ -219,7 +220,7 @@ globalThis.extension = {
     const isler = [];
     // Sayfaya gömülü (varsayılan) oynatıcı hemen çözülmeye başlar; düğme API'lerini beklemez.
     const varsayilan = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
-    const ilkDugme = ilk(html, 'div.alternative-links button.alternative-link');
+    const ilkDugme = sec(html, 'div.alternative-links button.alternative-link').find(b => !tuzakMi(b));
     if (varsayilan) {
       const ad = ilkDugme ? coz_(ilkDugme.text) : AD;
       isler.push(cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), [ad, (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase()].filter(Boolean).join(' ') || AD));
@@ -229,7 +230,8 @@ globalThis.extension = {
       const dil = ozn(grup, 'data-lang').toUpperCase();
       for (const b of sec(grup.html, 'button.alternative-link')) {
         const vid = ozn(b, 'data-video');
-        if (!vid) continue;
+        // Tuzak düğmeler: sitede görünmez (aria-hidden / inert / tabindex=-1) ve başka bir filmi açar.
+        if (!vid || tuzakMi(b)) continue;
         const kaynak = [coz_(b.text), dil].filter(Boolean).join(' ') || AD;
         isler.push((async () => {
           const api = await metin('/video/' + vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });

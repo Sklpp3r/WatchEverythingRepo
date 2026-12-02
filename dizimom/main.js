@@ -1,4 +1,4 @@
-// DiziMom — Vanta eklentisi (sürüm 1.0.2)
+// DiziMom — Vanta eklentisi (sürüm 1.0.3)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizimom.js üzerinde yapın.
 (() => {
 'use strict';
@@ -49,6 +49,7 @@ function yol(u) {
 }
 
 class CloudflareHatasi extends Error {}
+const CF_COZULEN = new Set();
 
 // ---- Çekirdek: istek birleştirme, süre ölçümü, alan adı bildirimi (API 2) ---------------------
 const kayit = (...a) => { try { if (typeof log === 'function') log(a.join(' ')); } catch (_) {} };
@@ -97,6 +98,15 @@ async function istek(url, o) {
     if (a.origin === new URL(SITE).origin && a.origin !== b.origin && a.pathname === b.pathname) adresDegisti(b.origin);
   } catch (_) {}
   if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body)) {
+    // Uygulama Cloudflare çözücüsü sunuyorsa alan adı başına bir kez çöz ve isteği tekrarla.
+    const ah = sadeHost(hedef);
+    if (typeof host.solveChallenge === 'function' && !o.__cfDenendi && !CF_COZULEN.has(ah)) {
+      CF_COZULEN.add(ah);
+      try {
+        await host.solveChallenge(hedef);
+        return istek(url, Object.assign({}, o, { __cfDenendi: true }));
+      } catch (_) {}
+    }
     throw new CloudflareHatasi(AD + ': site Cloudflare doğrulaması istiyor, şu an açılamıyor (' + sadeHost(hedef) + ')');
   }
   return r;
