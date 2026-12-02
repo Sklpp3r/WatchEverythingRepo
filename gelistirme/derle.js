@@ -36,6 +36,8 @@ for (const e of ayar.plugins) {
     `(() => {`,
     `'use strict';`,
     `const VARSAYILAN_TABAN = ${JSON.stringify(e.baseUrl)};`,
+    `const ALAN_KESIF = ${JSON.stringify(e.kesif || {})};`,
+    `const ALANLAR_ADRESI = ${JSON.stringify(ayar.domainsUrl || '')};`,
     ...parcalar,
     `// ===== ${kaynakAdi}.js =====`,
     fs.readFileSync(path.join(KAYNAK, kaynakAdi + '.js'), 'utf8'),
@@ -53,7 +55,11 @@ for (const e of ayar.plugins) {
 }
 fs.writeFileSync(path.join(KOK, 'zimbabwe.json'), JSON.stringify(depo, null, 2) + '\n');
 // Alan adı listesi: uygulama bunu okuyup manifest.baseUrl'i ezer; site taşınınca yalnız bu dosya güncellenir.
-const alanlar = { updated: new Date().toISOString().slice(0, 10), domains: Object.fromEntries(depo.plugins.map(p => [p.id, p.baseUrl])) };
+// alanlar.json elle (ya da otomatik kontrolle) güncellenen ana adres listesidir: mevcut kayıtlar korunur,
+// yalnız yeni eklentiler eklenir. Bir sitenin adresi değişince sadece bu dosyadaki satırı değiştirmek yeter.
+let eskiAlanlar = {};
+try { eskiAlanlar = JSON.parse(fs.readFileSync(path.join(KOK, 'alanlar.json'), 'utf8')).domains || {}; } catch (_) {}
+const alanlar = { updated: new Date().toISOString().slice(0, 10), domains: Object.fromEntries(depo.plugins.map(p => [p.id, eskiAlanlar[p.id] || p.baseUrl])) };
 fs.writeFileSync(path.join(KOK, 'alanlar.json'), JSON.stringify(alanlar, null, 2) + '\n');
 console.log('✔ alanlar.json');
 console.log(`✔ zimbabwe.json (${depo.plugins.length} eklenti)`);

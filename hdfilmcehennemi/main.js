@@ -1,8 +1,10 @@
-// HDFilmCehennemi — Vanta eklentisi (sürüm 1.4.0)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.3.3)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';
 const VARSAYILAN_TABAN = "https://www.hdfilmcehennemi.nl";
+const ALAN_KESIF = {};
+const ALANLAR_ADRESI = "https://raw.githubusercontent.com/Sklpp3r/WatchEverythingRepo/main/alanlar.json";
 // ===== _ortak/temel.js =====
 // ---- Ortak yardımcılar (her eklentiye derleme sırasında eklenir) ---------------------
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -92,7 +94,18 @@ async function istek(url, o) {
     headers['Content-Type'] = headers['Content-Type'] || 'application/x-www-form-urlencoded; charset=UTF-8';
   }
   // o.sakla (sn): başarılı GET yanıtı bu runtime'da o kadar süre yeniden kullanılır (ör. detay sayfası → links).
-  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
+  let r;
+  try {
+    r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
+  } catch (e) {
+    // Sitenin kendisine ulaşılamıyorsa (alan adı kapandı / DNS yok) yeni adresi ara ve bir kez tekrar dene.
+    if (!o.__kesif && siteIci(hedef) && await alanKesfet() && kokDegistir(hedef) !== hedef) return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
+    throw e;
+  }
+  // Cloudflare "kaynak sunucu kapalı" kodları: site taşınmış olabilir.
+  if (!o.__kesif && siteIci(hedef) && [502, 504, 520, 521, 522, 523, 525, 526, 530].includes(r.status) && await alanKesfet() && kokDegistir(hedef) !== hedef) {
+    return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
+  }
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
   try {
     const a = new URL(hedef), b = new URL(r.url);
@@ -139,19 +152,6 @@ const gorsel = (img, base) => {
   }
   return '';
 };
-// ---- Kalıcı küçük önbellek: uygulama host.cache sunuyorsa onu (diskte), yoksa bu runtime'ın belleğini kullanır.
-const BELLEK = new Map();
-async function onbellekAl(k) {
-  try { if (host.cache && typeof host.cache.get === 'function') { const v = await host.cache.get(AD + ':' + k); if (v != null) return typeof v === 'string' ? jsonDene(v) || v : v; } } catch (_) {}
-  const b = BELLEK.get(k);
-  return b && b.son > Date.now() ? b.v : null;
-}
-async function onbellekYaz(k, v, sn) {
-  BELLEK.set(k, { v, son: Date.now() + (sn || 3600) * 1000 });
-  if (BELLEK.size > 200) BELLEK.delete(BELLEK.keys().next().value);
-  try { if (host.cache && typeof host.cache.set === 'function') await host.cache.set(AD + ':' + k, JSON.stringify(v), sn || 3600); } catch (_) {}
-}
-
 /** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
 function bannerBul(html, afis) {
   html = String(html || '');
@@ -258,6 +258,90 @@ function dengeliJson(text, start) {
     else if (c === kapa && --derinlik === 0) return text.slice(start, i + 1);
   }
   return null;
+}
+
+// ---- Alan adı keşfi: site taşınır ya da eski adres kapanırsa yeni adresi bulur ----------------------
+// Sıra: (1) eklentinin "giriş" adresleri (kısa link / güncel adres sayfası), (2) numaralı alan adlarında
+// sonraki numaralar (dizipal1600 → 1601…), (3) aynı adın başka uzantıları (.nl → .com/.net …).
+// Aday, ana sayfası sitenin adını içeriyorsa (ya da Cloudflare doğrulaması gösteriyorsa) kabul edilir;
+// park edilmiş / satılık alan adları elenir. Bulunan adres SITE olur ve uygulamaya bildirilir.
+const UZANTILAR = ['com', 'net', 'org', 'tv', 'co', 'to', 'nl', 'biz', 'pro', 'life', 'cc', 'la', 'one', 'xyz', 'site', 'live', 'info', 'me', 'now', 'top'];
+const PARK = /domain (?:is )?for sale|alan ad[ıi] sat[ıi]l[ıi]k|parkingcrew|sedoparking|bodis\.com|afternic|hugedomains|dan\.com\/buy|domain parking|this domain may be for sale/i;
+let kesifSozu = null;
+const alanKesfet = () => (kesifSozu = kesifSozu || adresKesfi().catch(() => false));
+const kokDegistir = u => { try { const x = new URL(tam(u)); return SITE + x.pathname + x.search; } catch (_) { return u; } };
+
+async function adayDogrula(origin) {
+  try {
+    const r = await host.request({ url: origin + '/', method: 'GET', headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' }, followRedirects: true });
+    let son = origin;
+    try { son = new URL(r.url || origin).origin; } catch (_) {}
+    if (siteAnahtari(son) !== siteAnahtari(TABAN)) return '';
+    if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body || '')) return son;
+    if (r.status >= 400 || PARK.test(r.body || '')) return '';
+    return new RegExp(siteAnahtari(TABAN), 'i').test(r.body || '') ? son : '';
+  } catch (_) { return ''; }
+}
+
+async function canliMi(origin) {
+  try {
+    const r = await host.request({ url: origin + '/', method: 'GET', headers: { 'User-Agent': UA }, followRedirects: true });
+    if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body || '')) return true;
+    return r.status < 400 && !PARK.test(r.body || '');
+  } catch (_) { return false; }
+}
+
+async function adresKesfi() {
+  const k = (typeof ALAN_KESIF === 'object' && ALAN_KESIF) || {};
+  const simdi = new URL(SITE);
+  const anahtar = siteAnahtari(SITE);
+  const numarali = h => h.replace(/\d+(?=\.[^.]+$)/, '');
+  const adaylar = [];
+  // 0) Ana adres listesi: repodaki alanlar.json (GitHub'da, Cloudflare'siz, her zaman aynı adreste).
+  //    Site taşınınca yalnız bu dosya güncellenir; tüm kullanıcılar yeni adresi buradan alır.
+  if (typeof ALANLAR_ADRESI === 'string' && ALANLAR_ADRESI) {
+    try {
+      const r = await host.request({ url: ALANLAR_ADRESI + '?t=' + Math.floor(Date.now() / 600000), method: 'GET', headers: { 'User-Agent': UA }, followRedirects: true });
+      const j = r.status < 400 ? jsonDene(r.body) : null;
+      const yeni = String((j && j.domains && j.domains[host.manifest.id]) || '').replace(/\/+$/, '');
+      // Bu liste bizim; site adını tamamen değiştirmiş olsa bile kabul edilir (yalnız açık ve park edilmemiş olmalı).
+      if (/^https?:\/\//.test(yeni) && yeni !== SITE && await canliMi(yeni)) {
+        kayit('[' + AD + '] yeni adres ana listeden alındı: ' + yeni + ' (eski: ' + SITE + ')');
+        SITE = yeni;
+        try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(yeni); } catch (_) {}
+        return true;
+      }
+    } catch (_) {}
+  }
+  for (const g of k.giris || []) {
+    try {
+      const r = await host.request({ url: g, method: 'GET', headers: { 'User-Agent': UA }, followRedirects: false });
+      const loc = (r.headers && (r.headers.location || r.headers.Location)) || '';
+      let ham = loc + ' ' + (r.body || '');
+      try { ham = decodeURIComponent(loc) + ' ' + (r.body || ''); } catch (_) {}
+      for (const m of ham.matchAll(/https?:\/\/((?:www\.)?[a-z0-9-]+\.[a-z]{2,10})\b/gi)) {
+        if (siteAnahtari('https://' + m[1]) === anahtar) adaylar.push('https://' + m[1]);
+      }
+      // Yönlendirme yalnız numara veriyorsa ("dizipal 1601" araması gibi)
+      const no = (new RegExp(anahtar + '[\\s+%20]*(\\d{2,5})', 'i').exec(ham) || [])[1];
+      if (no && /\d(?=\.[^.]+$)/.test(simdi.hostname)) adaylar.push(simdi.protocol + '//' + numarali(simdi.hostname).replace(/(?=\.[^.]+$)/, no));
+    } catch (_) {}
+  }
+  const nm = /^(.*?)(\d+)(\.[^.]+)$/.exec(simdi.hostname);
+  if (nm) for (let i = 1; i <= 8; i++) adaylar.push(simdi.protocol + '//' + nm[1] + (+nm[2] + i) + nm[3]);
+  const govde = simdi.hostname.replace(/\.[^.]+$/, '');
+  for (const u of k.uzantilar || UZANTILAR) adaylar.push(simdi.protocol + '//' + govde + '.' + u);
+  const liste = tekil(adaylar.map(u => u.replace(/\/+$/, '')), x => x).filter(u => u !== SITE).slice(0, 40);
+  for (let i = 0; i < liste.length; i += 6) {
+    const bulunan = (await Promise.all(liste.slice(i, i + 6).map(adayDogrula))).find(Boolean);
+    if (bulunan) {
+      kayit('[' + AD + '] site yeni adreste bulundu: ' + bulunan + ' (eski: ' + SITE + ')');
+      adresDegisti(bulunan);
+      return true;
+    }
+  }
+  kayit('[' + AD + '] site açılmadı ve yeni adres bulunamadı (' + SITE + ')');
+  return false;
 }
 
 // ===== _ortak/paket.js =====
@@ -439,26 +523,6 @@ async function rapidrame(embed, kaynak) {
 
 const tuzakMi = b => ozn(b, 'aria-hidden') === 'true' || 'inert' in (b.attrs || {}) || ozn(b, 'tabindex') === '-1' || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(ozn(b, 'style'));
 const coz_ = t => coz(t).replace('(HDrip Xbet)', '').trim();
-/** Film/bölüm sayfasından varsayılan embed ve (tuzaksız) kaynak düğmelerini çıkarır. */
-function oynaticiBilgisi(html) {
-  const dugmeler = [];
-  for (const grup of sec(html, 'div.alternative-links')) {
-    const gdil = ozn(grup, 'data-lang').toUpperCase();
-    for (const b of sec(grup.html, 'button.alternative-link')) {
-      const vid = ozn(b, 'data-video');
-      // Tuzak düğmeler: sitede görünmez (aria-hidden / inert / tabindex=-1) ve başka bir filmi açar.
-      if (vid && !tuzakMi(b)) dugmeler.push({ vid, kaynak: [coz_(b.text), gdil].filter(Boolean).join(' ') || AD });
-    }
-  }
-  const v = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
-  const dil = (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase();
-  return {
-    embed: v ? tam(ozn(v, 'data-src') || ozn(v, 'src')) : '',
-    ad: dugmeler[0] ? dugmeler[0].kaynak : [AD, dil].filter(Boolean).join(' '),
-    // Varsayılan embed ilk düğmeyle aynı; onu ayrıca istemeye gerek yok.
-    dugmeler: v ? dugmeler.slice(1) : dugmeler,
-  };
-}
 /** Gömülü adresi türüne göre çözer; aynı adres bir links() çağrısında bir kez çözülür. */
 function cozucu() {
   const gorulen = new Map();
@@ -525,37 +589,42 @@ globalThis.extension = {
       bolumler.push({ id: yol(href), title: ad, season: +(m ? m[1] : metinS || 1), episode_num: +(m ? m[2] : metinB) });
     }
     d.type = bolumler.length || ilk(html, 'div.seasons') ? 'series' : 'movie';
-    if (d.type === 'movie') {
-      d._oynatici = oynaticiBilgisi(html);
-      onbellekYaz('oyn:' + tam(item.id), d._oynatici, 6 * 3600);
-    }
     d.episodes = tekil(bolumler, b => b.id).sort((a, b) => a.season - b.season || a.episode_num - b.episode_num);
     return d;
   },
 
   async links(item, bolum) {
     const sayfa = tam(bolum ? bolum.id : item.id);
+    // Detayda indirilen sayfa 10 dk bellekte; links aynı sayfayı yeniden istemez.
+    const html = await metin(sayfa, { sakla: 600 });
     const cozumle = cozucu();
-    // Hızlı yol: bu sayfanın oynatıcı bilgisi (varsayılan embed + kaynak düğmeleri) önbellekte ya da detayla
-    // geldiyse Cloudflare'li film sayfasını hiç indirmeden doğrudan embed çözülür (sayfa ~5-10 sn sürebiliyor).
-    let bilgi = (!bolum && item && item._oynatici) || await onbellekAl('oyn:' + sayfa);
-    let ilkSonuc = [];
-    if (bilgi && bilgi.embed) ilkSonuc = await cozumle(bilgi.embed, bilgi.ad || AD).catch(() => []);
-    if (!ilkSonuc.length) {
-      // Önbellek yok ya da embed'in süresi dolmuş: sayfadan oku (detayda indirildiyse 10 dk bellekte).
-      bilgi = oynaticiBilgisi(await metin(sayfa, { sakla: 600 }));
-      onbellekYaz('oyn:' + sayfa, bilgi, 6 * 3600);
-      if (bilgi.embed) ilkSonuc = await cozumle(bilgi.embed, bilgi.ad || AD).catch(() => []);
+    const dil = (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase();
+    // 1) Sayfaya gömülü varsayılan oynatıcı: tek istekle çözülür, oynatma bununla hemen başlar.
+    const varsayilan = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
+    const dugmeler = [];
+    for (const grup of sec(html, 'div.alternative-links')) {
+      const gdil = ozn(grup, 'data-lang').toUpperCase();
+      for (const b of sec(grup.html, 'button.alternative-link')) {
+        const vid = ozn(b, 'data-video');
+        // Tuzak düğmeler: sitede görünmez (aria-hidden / inert / tabindex=-1) ve başka bir filmi açar.
+        if (vid && !tuzakMi(b)) dugmeler.push({ vid, kaynak: [coz_(b.text), gdil].filter(Boolean).join(' ') || AD });
+      }
     }
-    // Diğer kaynak düğmeleri (her biri Cloudflare'li /video/<id>/ isteği) ilk kaynak çözüldükten SONRA başlar.
-    const digerleri = Promise.allSettled((bilgi.dugmeler || []).map(d => (async () => {
+    const ilkIs = varsayilan
+      ? cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), dugmeler[0] ? dugmeler[0].kaynak : ([AD, dil].filter(Boolean).join(' '))).catch(() => [])
+      : Promise.resolve([]);
+    // 2) Diğer kaynak düğmeleri (her biri Cloudflare'li /video/<id>/ isteği) varsayılan çözüldükten SONRA başlar,
+    //    böylece ilk bağlantı onları beklemez. Uygulama bağlantıları akışla alıyorsa ilk kaynak hemen oynar.
+    const digerleri = ilkIs.then(() => Promise.allSettled(dugmeler.map(d => (async () => {
       const api = await metin('/video/' + d.vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });
       const iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
       return iframe ? cozumle(tam(iframe), d.kaynak) : [];
-    })()));
+    })())));
+    const ilkSonuc = await ilkIs;
     // Akış desteklenmiyorsa (eski uygulama) ilk bağlantı varken diğerlerini en fazla 2 sn bekle.
     if (!YAYIN && ilkSonuc.length) {
-      const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
+      const zamanAsimi = new Promise(r => setTimeout(() => r(null), 2000));
+      const diger = await Promise.race([digerleri, zamanAsimi]);
       return birlestir([{ status: 'fulfilled', value: ilkSonuc }].concat(diger || []));
     }
     return birlestir([{ status: 'fulfilled', value: ilkSonuc }].concat(await digerleri));
@@ -595,6 +664,16 @@ globalThis.extension = {
       }
     } catch (_) {}
     return d;
+  };
+  // Ana sayfa boş ya da hatalıysa (alan adı park edilmiş / site taşınmış olabilir) yeni adresi arayıp bir kez daha dene.
+  const asilHome = e.home;
+  e.home = async function () {
+    let sonuc, hata;
+    try { sonuc = await asilHome.apply(this, arguments); } catch (x) { hata = x; }
+    const bos = !hata && (!sonuc || !sonuc.length);
+    if ((bos || (hata && !(hata instanceof CloudflareHatasi))) && await alanKesfet()) return asilHome.apply(this, arguments);
+    if (hata) throw hata;
+    return sonuc;
   };
   e.__api = 2;
 })();

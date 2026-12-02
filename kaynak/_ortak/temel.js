@@ -86,7 +86,18 @@ async function istek(url, o) {
     headers['Content-Type'] = headers['Content-Type'] || 'application/x-www-form-urlencoded; charset=UTF-8';
   }
   // o.sakla (sn): başarılı GET yanıtı bu runtime'da o kadar süre yeniden kullanılır (ör. detay sayfası → links).
-  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
+  let r;
+  try {
+    r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
+  } catch (e) {
+    // Sitenin kendisine ulaşılamıyorsa (alan adı kapandı / DNS yok) yeni adresi ara ve bir kez tekrar dene.
+    if (!o.__kesif && siteIci(hedef) && await alanKesfet() && kokDegistir(hedef) !== hedef) return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
+    throw e;
+  }
+  // Cloudflare "kaynak sunucu kapalı" kodları: site taşınmış olabilir.
+  if (!o.__kesif && siteIci(hedef) && [502, 504, 520, 521, 522, 523, 525, 526, 530].includes(r.status) && await alanKesfet() && kokDegistir(hedef) !== hedef) {
+    return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
+  }
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
   try {
     const a = new URL(hedef), b = new URL(r.url);
@@ -133,19 +144,6 @@ const gorsel = (img, base) => {
   }
   return '';
 };
-// ---- Kalıcı küçük önbellek: uygulama host.cache sunuyorsa onu (diskte), yoksa bu runtime'ın belleğini kullanır.
-const BELLEK = new Map();
-async function onbellekAl(k) {
-  try { if (host.cache && typeof host.cache.get === 'function') { const v = await host.cache.get(AD + ':' + k); if (v != null) return typeof v === 'string' ? jsonDene(v) || v : v; } } catch (_) {}
-  const b = BELLEK.get(k);
-  return b && b.son > Date.now() ? b.v : null;
-}
-async function onbellekYaz(k, v, sn) {
-  BELLEK.set(k, { v, son: Date.now() + (sn || 3600) * 1000 });
-  if (BELLEK.size > 200) BELLEK.delete(BELLEK.keys().next().value);
-  try { if (host.cache && typeof host.cache.set === 'function') await host.cache.set(AD + ':' + k, JSON.stringify(v), sn || 3600); } catch (_) {}
-}
-
 /** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
 function bannerBul(html, afis) {
   html = String(html || '');
@@ -252,4 +250,88 @@ function dengeliJson(text, start) {
     else if (c === kapa && --derinlik === 0) return text.slice(start, i + 1);
   }
   return null;
+}
+
+// ---- Alan adı keşfi: site taşınır ya da eski adres kapanırsa yeni adresi bulur ----------------------
+// Sıra: (1) eklentinin "giriş" adresleri (kısa link / güncel adres sayfası), (2) numaralı alan adlarında
+// sonraki numaralar (dizipal1600 → 1601…), (3) aynı adın başka uzantıları (.nl → .com/.net …).
+// Aday, ana sayfası sitenin adını içeriyorsa (ya da Cloudflare doğrulaması gösteriyorsa) kabul edilir;
+// park edilmiş / satılık alan adları elenir. Bulunan adres SITE olur ve uygulamaya bildirilir.
+const UZANTILAR = ['com', 'net', 'org', 'tv', 'co', 'to', 'nl', 'biz', 'pro', 'life', 'cc', 'la', 'one', 'xyz', 'site', 'live', 'info', 'me', 'now', 'top'];
+const PARK = /domain (?:is )?for sale|alan ad[ıi] sat[ıi]l[ıi]k|parkingcrew|sedoparking|bodis\.com|afternic|hugedomains|dan\.com\/buy|domain parking|this domain may be for sale/i;
+let kesifSozu = null;
+const alanKesfet = () => (kesifSozu = kesifSozu || adresKesfi().catch(() => false));
+const kokDegistir = u => { try { const x = new URL(tam(u)); return SITE + x.pathname + x.search; } catch (_) { return u; } };
+
+async function adayDogrula(origin) {
+  try {
+    const r = await host.request({ url: origin + '/', method: 'GET', headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' }, followRedirects: true });
+    let son = origin;
+    try { son = new URL(r.url || origin).origin; } catch (_) {}
+    if (siteAnahtari(son) !== siteAnahtari(TABAN)) return '';
+    if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body || '')) return son;
+    if (r.status >= 400 || PARK.test(r.body || '')) return '';
+    return new RegExp(siteAnahtari(TABAN), 'i').test(r.body || '') ? son : '';
+  } catch (_) { return ''; }
+}
+
+async function canliMi(origin) {
+  try {
+    const r = await host.request({ url: origin + '/', method: 'GET', headers: { 'User-Agent': UA }, followRedirects: true });
+    if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body || '')) return true;
+    return r.status < 400 && !PARK.test(r.body || '');
+  } catch (_) { return false; }
+}
+
+async function adresKesfi() {
+  const k = (typeof ALAN_KESIF === 'object' && ALAN_KESIF) || {};
+  const simdi = new URL(SITE);
+  const anahtar = siteAnahtari(SITE);
+  const numarali = h => h.replace(/\d+(?=\.[^.]+$)/, '');
+  const adaylar = [];
+  // 0) Ana adres listesi: repodaki alanlar.json (GitHub'da, Cloudflare'siz, her zaman aynı adreste).
+  //    Site taşınınca yalnız bu dosya güncellenir; tüm kullanıcılar yeni adresi buradan alır.
+  if (typeof ALANLAR_ADRESI === 'string' && ALANLAR_ADRESI) {
+    try {
+      const r = await host.request({ url: ALANLAR_ADRESI + '?t=' + Math.floor(Date.now() / 600000), method: 'GET', headers: { 'User-Agent': UA }, followRedirects: true });
+      const j = r.status < 400 ? jsonDene(r.body) : null;
+      const yeni = String((j && j.domains && j.domains[host.manifest.id]) || '').replace(/\/+$/, '');
+      // Bu liste bizim; site adını tamamen değiştirmiş olsa bile kabul edilir (yalnız açık ve park edilmemiş olmalı).
+      if (/^https?:\/\//.test(yeni) && yeni !== SITE && await canliMi(yeni)) {
+        kayit('[' + AD + '] yeni adres ana listeden alındı: ' + yeni + ' (eski: ' + SITE + ')');
+        SITE = yeni;
+        try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(yeni); } catch (_) {}
+        return true;
+      }
+    } catch (_) {}
+  }
+  for (const g of k.giris || []) {
+    try {
+      const r = await host.request({ url: g, method: 'GET', headers: { 'User-Agent': UA }, followRedirects: false });
+      const loc = (r.headers && (r.headers.location || r.headers.Location)) || '';
+      let ham = loc + ' ' + (r.body || '');
+      try { ham = decodeURIComponent(loc) + ' ' + (r.body || ''); } catch (_) {}
+      for (const m of ham.matchAll(/https?:\/\/((?:www\.)?[a-z0-9-]+\.[a-z]{2,10})\b/gi)) {
+        if (siteAnahtari('https://' + m[1]) === anahtar) adaylar.push('https://' + m[1]);
+      }
+      // Yönlendirme yalnız numara veriyorsa ("dizipal 1601" araması gibi)
+      const no = (new RegExp(anahtar + '[\\s+%20]*(\\d{2,5})', 'i').exec(ham) || [])[1];
+      if (no && /\d(?=\.[^.]+$)/.test(simdi.hostname)) adaylar.push(simdi.protocol + '//' + numarali(simdi.hostname).replace(/(?=\.[^.]+$)/, no));
+    } catch (_) {}
+  }
+  const nm = /^(.*?)(\d+)(\.[^.]+)$/.exec(simdi.hostname);
+  if (nm) for (let i = 1; i <= 8; i++) adaylar.push(simdi.protocol + '//' + nm[1] + (+nm[2] + i) + nm[3]);
+  const govde = simdi.hostname.replace(/\.[^.]+$/, '');
+  for (const u of k.uzantilar || UZANTILAR) adaylar.push(simdi.protocol + '//' + govde + '.' + u);
+  const liste = tekil(adaylar.map(u => u.replace(/\/+$/, '')), x => x).filter(u => u !== SITE).slice(0, 40);
+  for (let i = 0; i < liste.length; i += 6) {
+    const bulunan = (await Promise.all(liste.slice(i, i + 6).map(adayDogrula))).find(Boolean);
+    if (bulunan) {
+      kayit('[' + AD + '] site yeni adreste bulundu: ' + bulunan + ' (eski: ' + SITE + ')');
+      adresDegisti(bulunan);
+      return true;
+    }
+  }
+  kayit('[' + AD + '] site açılmadı ve yeni adres bulunamadı (' + SITE + ')');
+  return false;
 }

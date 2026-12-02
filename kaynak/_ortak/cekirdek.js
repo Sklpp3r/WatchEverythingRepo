@@ -31,5 +31,15 @@
     } catch (_) {}
     return d;
   };
+  // Ana sayfa boş ya da hatalıysa (alan adı park edilmiş / site taşınmış olabilir) yeni adresi arayıp bir kez daha dene.
+  const asilHome = e.home;
+  e.home = async function () {
+    let sonuc, hata;
+    try { sonuc = await asilHome.apply(this, arguments); } catch (x) { hata = x; }
+    const bos = !hata && (!sonuc || !sonuc.length);
+    if ((bos || (hata && !(hata instanceof CloudflareHatasi))) && await alanKesfet()) return asilHome.apply(this, arguments);
+    if (hata) throw hata;
+    return sonuc;
+  };
   e.__api = 2;
 })();
