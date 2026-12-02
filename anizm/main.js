@@ -1,4 +1,4 @@
-// Anizm — Vanta eklentisi (sürüm 1.0.0)
+// Anizm — Vanta eklentisi (sürüm 1.0.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/anizm.js üzerinde yapın.
 (() => {
 'use strict';
@@ -494,13 +494,27 @@ globalThis.extension = {
       if (d.episodes.length) sayfa = tam(d.episodes[0].id);
     }
     const html = await metin(sayfa, { sakla: 600 });
-    const dugmeler = sec(html, 'button[data-video][data-url]')
-      .map(b => ({ vid: ozn(b, 'data-video'), url: ozn(b, 'data-url'), ad: coz(b.text).replace(/\s+/g, ' ').trim() }))
-      .filter(b => b.vid && /\/video\//.test(b.url));
-    const ifr = ilk(html, 'div.v3-player-screen iframe[src*="/player/"], iframe[src*="/player/"], iframe[data-src*="/player/"]');
-    const varsayilanUrl = ifr ? tam(ozn(ifr, 'src') || ozn(ifr, 'data-src')) : '';
+    // Kaynak düğmeleri: önce CSS ile, olmazsa ham HTML'den (düğmeler farklı etiket/öznitelik sırasıyla gelebilir).
+    const dugmeler = [];
+    for (const b of sec(html, '[data-video]')) {
+      const vid = ozn(b, 'data-video');
+      if (/^\d+$/.test(vid)) dugmeler.push({ vid, url: ozn(b, 'data-url'), ad: coz(b.text).replace(/\s+/g, ' ').trim() });
+    }
+    for (const m of html.matchAll(/<(?:button|a|div|li|span)\b[^>]*\bdata-video=["'](\d+)["'][^>]*>([\s\S]{0,200}?)<\/(?:button|a|div|li|span)>/gi)) {
+      const url = (/data-url=["']([^"']+)["']/.exec(m[0]) || [])[1] || '';
+      dugmeler.push({ vid: m[1], url, ad: coz(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() });
+    }
+    for (const m of html.matchAll(/\/bolum\/\d+\/video\/(\d+)/g)) dugmeler.push({ vid: m[1], url: tam(m[0]), ad: '' });
+    const tekDugme = tekil(dugmeler, x => x.vid);
+    // Varsayılan oynatıcı: iframe (src/data-src) ya da sayfadaki ilk /player/<id> adresi.
+    const ifr = ilk(html, 'iframe[src*="/player/"], iframe[data-src*="/player/"]');
+    let varsayilanUrl = ifr ? tam(ozn(ifr, 'src') || ozn(ifr, 'data-src')) : '';
+    if (!varsayilanUrl) { const m = /["'](https?:\/\/[^"']*\/player\/\d+|\/player\/\d+)["']/.exec(html); if (m) varsayilanUrl = tam(m[1]); }
     const varsayilanVid = (/\/player\/(\d+)/.exec(varsayilanUrl) || [])[1];
-    const adi = vid => { const b = dugmeler.find(x => x.vid === vid); return b && b.ad ? AD + ' - ' + b.ad : AD; };
+    if (!varsayilanVid && !tekDugme.length) {
+      throw new Error(AD + ': sayfada oynatıcı bulunamadı (' + html.length + ' bayt, iframe:' + sec(html, 'iframe').length + ', data-video:' + (html.match(/data-video=/g) || []).length + ', /player/:' + (html.match(/\/player\//g) || []).length + ')');
+    }
+    const adi = vid => { const b = tekDugme.find(x => x.vid === vid && x.ad); return b ? AD + ' - ' + b.ad : AD; };
 
     const gorulen = new Set();
     const coz1 = (vid, playerUrl) => {
@@ -508,7 +522,7 @@ globalThis.extension = {
       gorulen.add(vid);
       return kaynakCoz(playerUrl, adi(vid), sayfa).catch(async e => {
         // /player adresi açılmazsa sitenin kendi API'sinden iste: data-url → {"url": "…/player/<vid>"}
-        const b = dugmeler.find(x => x.vid === vid);
+        const b = tekDugme.find(x => x.vid === vid && x.url);
         if (!b) throw e;
         const j = await jsonAl(tam(b.url), { referer: sayfa, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/javascript, */*; q=0.01' } });
         if (!j || !j.url) throw e;
@@ -517,7 +531,7 @@ globalThis.extension = {
     };
     // 1) Varsayılan oynatıcı önce; 2) diğer kaynaklar onun ardından (ilk bağlantı beklemesin).
     const ilkIs = varsayilanVid ? coz1(varsayilanVid, varsayilanUrl).catch(() => []) : Promise.resolve([]);
-    const digerleri = ilkIs.then(() => Promise.allSettled(dugmeler.map(b => coz1(b.vid, SITE + '/player/' + b.vid))));
+    const digerleri = ilkIs.then(() => Promise.allSettled(tekDugme.map(b => coz1(b.vid, SITE + '/player/' + b.vid))));
     const ilkSonuc = await ilkIs;
     if (!YAYIN && ilkSonuc.length) {
       const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
