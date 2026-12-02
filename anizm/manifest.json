@@ -1,0 +1,23 @@
+{
+  "id": "anizm",
+  "name": "Anizm",
+  "version": "1.0.0",
+  "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler",
+  "author": "Eren",
+  "language": "tr",
+  "iconUrl": "https://www.google.com/s2/favicons?domain=anizm.net&sz=128",
+  "baseUrl": "https://anizm.net",
+  "supportedTypes": [
+    "anime"
+  ],
+  "config": {
+    "script": "main.js"
+  },
+  "api": 2,
+  "streamLinks": true,
+  "cache": {
+    "home": 900,
+    "search": 600,
+    "details": 21600
+  }
+}

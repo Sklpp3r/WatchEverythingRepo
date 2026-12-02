@@ -1,4 +1,4 @@
-// DiziMom — Vanta eklentisi (sürüm 1.0.7)
+// DiziMom — Vanta eklentisi (sürüm 1.0.8)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizimom.js üzerinde yapın.
 (() => {
 'use strict';
@@ -152,6 +152,19 @@ const gorsel = (img, base) => {
   }
   return '';
 };
+// ---- Kalıcı küçük önbellek: uygulama host.cache sunuyorsa onu (diskte), yoksa bu runtime'ın belleğini kullanır.
+const BELLEK = new Map();
+async function onbellekAl(k) {
+  try { if (host.cache && typeof host.cache.get === 'function') { const v = await host.cache.get(AD + ':' + k); if (v != null) return typeof v === 'string' ? jsonDene(v) || v : v; } } catch (_) {}
+  const b = BELLEK.get(k);
+  return b && b.son > Date.now() ? b.v : null;
+}
+async function onbellekYaz(k, v, sn) {
+  BELLEK.set(k, { v, son: Date.now() + (sn || 3600) * 1000 });
+  if (BELLEK.size > 200) BELLEK.delete(BELLEK.keys().next().value);
+  try { if (host.cache && typeof host.cache.set === 'function') await host.cache.set(AD + ':' + k, JSON.stringify(v), sn || 3600); } catch (_) {}
+}
+
 /** Detay sayfasındaki geniş arka plan görselini (backdrop/banner) bulur; yoksa ''. Dikey afiş döndürmez. */
 function bannerBul(html, afis) {
   html = String(html || '');

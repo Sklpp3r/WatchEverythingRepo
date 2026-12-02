@@ -5,69 +5,75 @@
   "domainsUrl": "https://raw.githubusercontent.com/Sklpp3r/WatchEverythingRepo/main/alanlar.json",
   "plugins": [
     {
-      "id": "animecix", "name": "AnimeciX", "version": "1.0.7",
+      "id": "anizm", "name": "Anizm", "version": "1.0.0",
+      "baseUrl": "https://anizm.net",
+      "supportedTypes": ["anime"],
+      "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler"
+    },
+    {
+      "id": "animecix", "name": "AnimeciX", "version": "1.0.8",
       "baseUrl": "https://animecix.tv",
       "supportedTypes": ["anime", "movie"],
       "description": "Türkçe altyazılı anime dizileri ve filmleri"
     },
     {
-      "id": "dizibal", "name": "DiziBal", "version": "1.0.7",
+      "id": "dizibal", "name": "DiziBal", "version": "1.0.8",
       "baseUrl": "https://dizibal.org",
       "supportedTypes": ["series", "movie", "anime"],
       "libs": ["pilavyer"],
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizibol", "name": "DiziBol", "version": "1.0.7", "source": "dizibal",
+      "id": "dizibol", "name": "DiziBol", "version": "1.0.8", "source": "dizibal",
       "baseUrl": "https://dizibol.org",
       "supportedTypes": ["series", "movie", "anime"],
       "libs": ["pilavyer"],
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizipal", "name": "DiziPal", "version": "2.1.8",
+      "id": "dizipal", "name": "DiziPal", "version": "2.1.9",
       "baseUrl": "https://dizipal1600.com",
       "kesif": { "giris": ["https://t.ly/dizipalgiris"] },
       "supportedTypes": ["series", "movie", "anime"],
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı"
     },
     {
-      "id": "dizigom", "name": "DiziGom", "version": "1.0.7",
+      "id": "dizigom", "name": "DiziGom", "version": "1.0.8",
       "baseUrl": "https://dizigom2.biz",
       "supportedTypes": ["series", "movie"],
       "libs": ["pilavyer"],
       "description": "Yabancı diziler Türkçe altyazılı, Full HD"
     },
     {
-      "id": "dizimom", "name": "DiziMom", "version": "1.0.7",
+      "id": "dizimom", "name": "DiziMom", "version": "1.0.8",
       "baseUrl": "https://www.dizidad.com",
       "supportedTypes": ["series"],
       "libs": ["md5", "cryptojs"],
       "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar"
     },
     {
-      "id": "dizilla", "name": "Dizilla", "version": "1.0.7",
+      "id": "dizilla", "name": "Dizilla", "version": "1.0.8",
       "baseUrl": "https://dizilla.la",
       "supportedTypes": ["series"],
       "libs": ["contentx"],
       "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p"
     },
     {
-      "id": "fullhdfilmizlesene", "name": "FullHDFilmizlesene", "version": "1.0.7",
+      "id": "fullhdfilmizlesene", "name": "FullHDFilmizlesene", "version": "1.0.8",
       "baseUrl": "https://www.fullhdfilmizlesene.now",
       "supportedTypes": ["movie"],
       "libs": ["paket"],
       "description": "En yeni filmler Full HD"
     },
     {
-      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.3.3",
+      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.4.2",
       "baseUrl": "https://www.hdfilmcehennemi.nl",
       "supportedTypes": ["movie", "series"],
       "libs": ["paket"],
       "description": "HD film ve dizi arşivi"
     },
     {
-      "id": "sezonlukdizi", "name": "SezonlukDizi", "version": "1.0.7",
+      "id": "sezonlukdizi", "name": "SezonlukDizi", "version": "1.0.8",
       "baseUrl": "https://sezonlukdizi.cc",
       "supportedTypes": ["series"],
       "libs": ["paket", "aes"],
