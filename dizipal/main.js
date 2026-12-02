@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.1.5)
+// DiziPal — Vanta eklentisi (sürüm 2.2.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -256,11 +256,16 @@ async function guncelAdres() {
   return false;
 }
 async function sayfa(u, o) {
+  // Aynı sayfa detay, ön yükleme ve oynatmada yeniden istenmesin: GET'ler aynı başlıkla, 10 dk bellekte.
+  o = Object.assign({ referer: SITE + '/', sakla: 600 }, o);
   try { return await metin(u, o); } catch (e) {
     if (e instanceof CloudflareHatasi || !(await guncelAdres())) throw e;
     return metin(u, o);
   }
 }
+
+// AMP önbelleği afişleri AVIF olarak veriyor (uygulama açamıyor); asıl görsel sunucusunu kullan.
+const duzAfis = u => String(u || '').replace(/^https?:\/\/[^/]+\.cdn\.ampproject\.org\/i\/s\//, 'https://').replace(/\?v=[\d.]+$/, '');
 
 // ---- Kartlar -----------------------------------------------------------------------------
 const turu = u => (/^\/movies\//.test(yol(u)) ? 'movie' : 'series');
@@ -418,7 +423,7 @@ globalThis.extension = {
           id: '/' + x.used_slug,
           title: coz(x.object_name || '').trim(),
           type: /^movies\//.test(x.used_slug) ? 'movie' : 'series',
-          poster: x.object_poster_url || '',
+          poster: duzAfis(x.object_poster_url),
           year: +x.object_release_year || 0,
           rating: puan(x.object_related_imdb_point),
         })), x => x.id);
