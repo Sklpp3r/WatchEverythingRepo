@@ -98,6 +98,68 @@ function eskiYerelKaynak(html, url, kaynak) {
   }
 }
 
+// ---- Rapidrame oynatıcısı (/rplayer/<id>/) -----------------------------------------------------
+// jwplayer sources: [{file:(function(){ … return <ad>("…".split("@")); })()}] — <ad> paketlenmiş
+// betikte tanımlı, her sayfada adı/sabitleri değişen bir çözücü. Fonksiyonu sayfadan alıp çalıştırıyoruz.
+function dengeliBlok(metin, bas) {
+  let d = 0;
+  for (let i = bas; i < metin.length; i++) {
+    if (metin[i] === '{') d++;
+    else if (metin[i] === '}' && --d === 0) return metin.slice(bas, i + 1);
+  }
+  return '';
+}
+async function rapidrame(embed, kaynak) {
+  const html = await metin(embed, { referer: SITE + '/' });
+  const cagri = /return\s+([A-Za-z_$][\w$]*)\(\s*"((?:[^"\\]|\\.)*)"\.split\("([^"]*)"\)\s*\)/.exec(html);
+  let adres = '';
+  if (cagri) {
+    const acik = paketAc(html);
+    const i = acik.search(new RegExp('(?:var|let|const)\\s+' + cagri[1].replace(/\$/g, '\\$') + '\\s*=\\s*function'));
+    if (i >= 0) {
+      const f = acik.indexOf('function', i);
+      const govde = dengeliBlok(acik, acik.indexOf('{', f));
+      try {
+        const coz = new Function('atob', 'return (' + acik.slice(f, acik.indexOf('{', f)) + govde + ');')(atob);
+        adres = String(coz(JSON.parse('"' + cagri[2] + '"').split(cagri[3])) || '');
+      } catch (_) { adres = ''; }
+    }
+  }
+  if (!/^https?:\/\//.test(adres)) {
+    const fl = (/file_link\s*=\s*["']([A-Za-z0-9+/=]+)["']/.exec(paketAc(html)) || [])[1];
+    try { adres = fl ? atob(fl) : ''; } catch (_) { adres = ''; }
+  }
+  if (!/^https?:\/\//.test(adres)) return [];
+  const kok = new URL(embed).origin;
+  const altyazi = [];
+  for (const m of html.matchAll(/"file":"([^"]+\.vtt)","label":"([^"]+)"/g)) {
+    altyazi.push({ label: kacisiCoz(m[2]), file: tam(kacisiCoz(m[1]), kok + '/') });
+  }
+  return [baglanti(adres, kaynak, { referer: kok + '/', subtitles: tekil(altyazi, x => x.file) })];
+}
+
+const coz_ = t => coz(t).replace('(HDrip Xbet)', '').trim();
+/** Gömülü adresi türüne göre çözer; aynı adres bir links() çağrısında bir kez çözülür. */
+function cozucu() {
+  const gorulen = new Map();
+  return (iframe, kaynak) => {
+    if (gorulen.has(iframe)) return gorulen.get(iframe).then(() => []);
+    const is = (async () => {
+      if (/\/rplayer\//.test(iframe)) return rapidrame(iframe, kaynak);
+      const l = await closeLoad(iframe, kaynak).catch(() => []);
+      if (l.length) return l;
+      // Eski biçim: ?rapidrame_id= → site içi /playerr/ sayfası
+      if (iframe.includes('?rapidrame_id=')) {
+        const eski = await closeLoad(SITE + '/playerr/' + iframe.split('?rapidrame_id=')[1], kaynak).catch(() => []);
+        if (eski.length) return eski;
+      }
+      return genelCozucu(iframe, SITE + '/', kaynak);
+    })();
+    gorulen.set(iframe, is.catch(() => []));
+    return is;
+  };
+}
+
 globalThis.extension = {
   async home() {
     return vitrin([
@@ -153,34 +215,28 @@ globalThis.extension = {
   async links(item, bolum) {
     const sayfa = tam(bolum ? bolum.id : item.id);
     const html = await metin(sayfa);
+    const cozumle = cozucu();
     const isler = [];
+    // Sayfaya gömülü (varsayılan) oynatıcı hemen çözülmeye başlar; düğme API'lerini beklemez.
+    const varsayilan = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
+    const ilkDugme = ilk(html, 'div.alternative-links button.alternative-link');
+    if (varsayilan) {
+      const ad = ilkDugme ? coz_(ilkDugme.text) : AD;
+      isler.push(cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), [ad, (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase()].filter(Boolean).join(' ') || AD));
+    }
     // Kaynak düğmeleri dil gruplarında: div.alternative-links[data-lang] > button.alternative-link[data-video]
     for (const grup of sec(html, 'div.alternative-links')) {
       const dil = ozn(grup, 'data-lang').toUpperCase();
       for (const b of sec(grup.html, 'button.alternative-link')) {
         const vid = ozn(b, 'data-video');
         if (!vid) continue;
-        const kaynak = [coz(b.text).replace('(HDrip Xbet)', '').trim(), dil].filter(Boolean).join(' ') || AD;
+        const kaynak = [coz_(b.text), dil].filter(Boolean).join(' ') || AD;
         isler.push((async () => {
           const api = await metin('/video/' + vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });
-          let iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
-          if (!iframe) return [];
-          iframe = tam(iframe);
-          const l = await closeLoad(iframe, kaynak).catch(() => []);
-          if (l.length) return l;
-          // Eski biçim: ?rapidrame_id= → site içi /playerr/ sayfası
-          if (iframe.includes('?rapidrame_id=')) {
-            const eski = await closeLoad(SITE + '/playerr/' + iframe.split('?rapidrame_id=')[1], kaynak).catch(() => []);
-            if (eski.length) return eski;
-          }
-          return genelCozucu(iframe, SITE + '/', kaynak);
+          const iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
+          return iframe ? cozumle(tam(iframe), kaynak) : [];
         })());
       }
-    }
-    // Sayfada doğrudan gömülü oynatıcı varsa
-    for (const f of sec(html, 'iframe[data-src], iframe[src]')) {
-      const src = tam(ozn(f, 'data-src') || ozn(f, 'src'));
-      if (/\/video\/embed\//.test(src)) isler.push(closeLoad(src, AD).catch(() => []));
     }
     return birlestir(await Promise.allSettled(isler));
   },

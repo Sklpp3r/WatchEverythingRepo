@@ -24,7 +24,7 @@
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizipal", "name": "DiziPal", "version": "2.0.2",
+      "id": "dizipal", "name": "DiziPal", "version": "2.1.0",
       "baseUrl": "https://dizipal1600.com",
       "supportedTypes": ["series", "movie", "anime"],
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı"
@@ -58,7 +58,7 @@
       "description": "En yeni filmler Full HD"
     },
     {
-      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.1.1",
+      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.2.0",
       "baseUrl": "https://www.hdfilmcehennemi.nl",
       "supportedTypes": ["movie", "series"],
       "libs": ["paket"],

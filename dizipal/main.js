@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 2.0.2)
+// DiziPal — Vanta eklentisi (sürüm 2.1.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -331,6 +331,27 @@ async function npOynatici(embed, etiket) {
   });
 }
 
+// ---- Eski (dizipal3010 / WordPress) kayıtları: kitaplık ve "izlemeye devam" kimliklerini çevir ----------
+function yeniKimlik(id) {
+  const y = String(id || '');
+  let m;
+  if ((m = /^\/(?:dizi|anime)\/([^\/?#]+)\/?$/.exec(y))) return '/series/' + m[1];
+  if ((m = /^\/bolum\/(.+?)-(\d+)-sezon-(\d+)-bolum(?:-izle)?\/?$/.exec(y))) return '/bolum/' + m[1] + '-' + m[2] + 'x' + m[3];
+  if ((m = /^\/([^\/?#]+)\/?$/.exec(y)) && !/^(series|movies|bolum)$/.test(m[1])) return '/movies/' + m[1];
+  return y;
+}
+/** Eski kimlik yeni sitede yoksa adla arayıp aynı türdeki ilk sonucu kullanır. */
+async function kimlikBul(item) {
+  const id = yeniKimlik(item.id);
+  if (id === item.id) return id;
+  try { await sayfa(id); return id; } catch (e) { if (e instanceof CloudflareHatasi) throw e; }
+  const sonuc = await globalThis.extension.search(String(item.title || '').split(/\s+-\s+/)[0]).catch(() => []);
+  const tur = /^\/movies\//.test(id) ? 'movie' : 'series';
+  const ayni = sonuc.find(x => x.type === tur && coz(x.title).toLowerCase() === coz(item.title).toLowerCase()) || sonuc.find(x => x.type === tur);
+  if (!ayni) throw new Error(AD + ': bu içerik sitenin yeni sürümünde yok (eski kayıt). Aramadan yeniden bulun.');
+  return ayni.id;
+}
+
 globalThis.extension = {
   async home() {
     return vitrin([
@@ -365,6 +386,7 @@ globalThis.extension = {
   },
 
   async details(item) {
+    item = Object.assign({}, item, { id: await kimlikBul(item) });
     const html = await sayfa(item.id);
     const ld = jsonLd(html).find(x => /^(Movie|TVSeries)$/.test(x['@type'])) || {};
     const gorselAl = x => (x && (x.url || (Array.isArray(x) ? x[0] : x))) || '';
@@ -395,7 +417,7 @@ globalThis.extension = {
   },
 
   async links(item, bolum) {
-    const adres = bolum ? bolum.id : item.id;
+    const adres = yeniKimlik(bolum ? bolum.id : item.id);
     const html = await sayfa(adres, { referer: SITE + '/' });
     const v = oynaticiVerisi(html) || {};
     // "Altyazılı" ve "Türkçe Dublaj" seçenekleri aynı oynatıcıya çıkıyor; dublaj master'daki ses izi.
