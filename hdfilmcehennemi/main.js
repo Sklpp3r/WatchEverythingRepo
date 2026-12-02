@@ -1,4 +1,4 @@
-// HDFilmCehennemi — Vanta eklentisi (sürüm 1.2.2)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.3.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';
@@ -61,10 +61,10 @@ function adresDegisti(yeni) {
 }
 // Aynı anda yapılan aynı GET istekleri tek istek olur; sonuç 5 sn bellekte tutulur (süreli imzalı adresler bayatlamasın diye kısa).
 const UCUSTA = new Map();
-async function istekGonder(a) {
+async function istekGonder(a, saklaMs) {
   const anahtar = a.method === 'GET' && !a.body ? a.url + '\n' + JSON.stringify(a.headers) + '\n' + a.followRedirects : '';
   const eski = anahtar && UCUSTA.get(anahtar);
-  if (eski && Date.now() - eski.t < 5000) return eski.p;
+  if (eski && Date.now() - eski.t < Math.max(5000, eski.ms || 0, saklaMs || 0)) return eski.p;
   const t0 = Date.now();
   const p = host.request(a).then(r => {
     const ms = Date.now() - t0;
@@ -72,8 +72,8 @@ async function istekGonder(a) {
     return r;
   });
   if (anahtar) {
-    UCUSTA.set(anahtar, { t: Date.now(), p });
-    p.catch(() => UCUSTA.delete(anahtar));
+    UCUSTA.set(anahtar, { t: Date.now(), p, ms: saklaMs || 0 });
+    p.then(r => { if (!r || r.status >= 400) UCUSTA.delete(anahtar); }, () => UCUSTA.delete(anahtar));
     if (UCUSTA.size > 64) UCUSTA.delete(UCUSTA.keys().next().value);
   }
   return p;
@@ -91,7 +91,8 @@ async function istek(url, o) {
     body = Object.entries(o.form).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : v)).join('&');
     headers['Content-Type'] = headers['Content-Type'] || 'application/x-www-form-urlencoded; charset=UTF-8';
   }
-  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false });
+  // o.sakla (sn): başarılı GET yanıtı bu runtime'da o kadar süre yeniden kullanılır (ör. detay sayfası → links).
+  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
   try {
     const a = new URL(hedef), b = new URL(r.url);
@@ -438,10 +439,7 @@ globalThis.extension = {
       ['Filmler', '/category/film-izle-2/'],
       ['Diziler', '/yabancidiziizle-15/'],
       ['IMDB 7+ Filmler', '/imdb-7-puan-uzeri-filmler'],
-      ['Tavsiye Filmler', '/category/tavsiye-filmler-izle2'],
-      ['Aksiyon', '/tur/aksiyon-filmleri-izleyin-3'],
-      ['Komedi', '/tur/komedi-filmlerini-izleyin-1'],
-      ['Korku', '/tur/korku-filmlerini-izle-2/'],
+      // Site Cloudflare korumalı; her şerit ayrı bir korumalı istek. Açılışı hızlı tutmak için 4 şerit.
     ], async adres => kartlar(await metin(adres)));
   },
 
@@ -457,7 +455,7 @@ globalThis.extension = {
   },
 
   async details(item) {
-    const html = await metin(item.id);
+    const html = await metin(item.id, { sakla: 600 });
     const afisler = sec(html, 'aside.post-info-poster img');
     const h1 = ilk(html, 'h1.section-title') || ilk(html, 'h1');
     const d = {
@@ -485,32 +483,39 @@ globalThis.extension = {
 
   async links(item, bolum) {
     const sayfa = tam(bolum ? bolum.id : item.id);
-    const html = await metin(sayfa);
+    // Detayda indirilen sayfa 10 dk bellekte; links aynı sayfayı yeniden istemez.
+    const html = await metin(sayfa, { sakla: 600 });
     const cozumle = cozucu();
-    const isler = [];
-    // Sayfaya gömülü (varsayılan) oynatıcı hemen çözülmeye başlar; düğme API'lerini beklemez.
+    const dil = (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase();
+    // 1) Sayfaya gömülü varsayılan oynatıcı: tek istekle çözülür, oynatma bununla hemen başlar.
     const varsayilan = ilk(html, 'iframe[data-src*="/video/embed/"], iframe[src*="/video/embed/"]');
-    const ilkDugme = sec(html, 'div.alternative-links button.alternative-link').find(b => !tuzakMi(b));
-    if (varsayilan) {
-      const ad = ilkDugme ? coz_(ilkDugme.text) : AD;
-      isler.push(cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), [ad, (ozn(ilk(html, 'div.alternative-links'), 'data-lang') || '').toUpperCase()].filter(Boolean).join(' ') || AD));
-    }
-    // Kaynak düğmeleri dil gruplarında: div.alternative-links[data-lang] > button.alternative-link[data-video]
+    const dugmeler = [];
     for (const grup of sec(html, 'div.alternative-links')) {
-      const dil = ozn(grup, 'data-lang').toUpperCase();
+      const gdil = ozn(grup, 'data-lang').toUpperCase();
       for (const b of sec(grup.html, 'button.alternative-link')) {
         const vid = ozn(b, 'data-video');
         // Tuzak düğmeler: sitede görünmez (aria-hidden / inert / tabindex=-1) ve başka bir filmi açar.
-        if (!vid || tuzakMi(b)) continue;
-        const kaynak = [coz_(b.text), dil].filter(Boolean).join(' ') || AD;
-        isler.push((async () => {
-          const api = await metin('/video/' + vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });
-          const iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
-          return iframe ? cozumle(tam(iframe), kaynak) : [];
-        })());
+        if (vid && !tuzakMi(b)) dugmeler.push({ vid, kaynak: [coz_(b.text), gdil].filter(Boolean).join(' ') || AD });
       }
     }
-    return birlestir(await Promise.allSettled(isler));
+    const ilkIs = varsayilan
+      ? cozumle(tam(ozn(varsayilan, 'data-src') || ozn(varsayilan, 'src')), dugmeler[0] ? dugmeler[0].kaynak : ([AD, dil].filter(Boolean).join(' '))).catch(() => [])
+      : Promise.resolve([]);
+    // 2) Diğer kaynak düğmeleri (her biri Cloudflare'li /video/<id>/ isteği) varsayılan çözüldükten SONRA başlar,
+    //    böylece ilk bağlantı onları beklemez. Uygulama bağlantıları akışla alıyorsa ilk kaynak hemen oynar.
+    const digerleri = ilkIs.then(() => Promise.allSettled(dugmeler.map(d => (async () => {
+      const api = await metin('/video/' + d.vid + '/', { referer: sayfa, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });
+      const iframe = ((/data-src=\\"([^"]+)/.exec(api) || /data-src="([^"]+)/.exec(api) || [])[1] || '').replace(/\\/g, '');
+      return iframe ? cozumle(tam(iframe), d.kaynak) : [];
+    })())));
+    const ilkSonuc = await ilkIs;
+    // Akış desteklenmiyorsa (eski uygulama) ilk bağlantı varken diğerlerini en fazla 2 sn bekle.
+    if (!YAYIN && ilkSonuc.length) {
+      const zamanAsimi = new Promise(r => setTimeout(() => r(null), 2000));
+      const diger = await Promise.race([digerleri, zamanAsimi]);
+      return birlestir([{ status: 'fulfilled', value: ilkSonuc }].concat(diger || []));
+    }
+    return birlestir([{ status: 'fulfilled', value: ilkSonuc }].concat(await digerleri));
   },
 };
 

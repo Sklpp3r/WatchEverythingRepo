@@ -1,4 +1,4 @@
-// Dizilla — Vanta eklentisi (sürüm 1.0.3)
+// Dizilla — Vanta eklentisi (sürüm 1.0.4)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizilla.js üzerinde yapın.
 (() => {
 'use strict';
@@ -61,10 +61,10 @@ function adresDegisti(yeni) {
 }
 // Aynı anda yapılan aynı GET istekleri tek istek olur; sonuç 5 sn bellekte tutulur (süreli imzalı adresler bayatlamasın diye kısa).
 const UCUSTA = new Map();
-async function istekGonder(a) {
+async function istekGonder(a, saklaMs) {
   const anahtar = a.method === 'GET' && !a.body ? a.url + '\n' + JSON.stringify(a.headers) + '\n' + a.followRedirects : '';
   const eski = anahtar && UCUSTA.get(anahtar);
-  if (eski && Date.now() - eski.t < 5000) return eski.p;
+  if (eski && Date.now() - eski.t < Math.max(5000, eski.ms || 0, saklaMs || 0)) return eski.p;
   const t0 = Date.now();
   const p = host.request(a).then(r => {
     const ms = Date.now() - t0;
@@ -72,8 +72,8 @@ async function istekGonder(a) {
     return r;
   });
   if (anahtar) {
-    UCUSTA.set(anahtar, { t: Date.now(), p });
-    p.catch(() => UCUSTA.delete(anahtar));
+    UCUSTA.set(anahtar, { t: Date.now(), p, ms: saklaMs || 0 });
+    p.then(r => { if (!r || r.status >= 400) UCUSTA.delete(anahtar); }, () => UCUSTA.delete(anahtar));
     if (UCUSTA.size > 64) UCUSTA.delete(UCUSTA.keys().next().value);
   }
   return p;
@@ -91,7 +91,8 @@ async function istek(url, o) {
     body = Object.entries(o.form).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : v)).join('&');
     headers['Content-Type'] = headers['Content-Type'] || 'application/x-www-form-urlencoded; charset=UTF-8';
   }
-  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false });
+  // o.sakla (sn): başarılı GET yanıtı bu runtime'da o kadar süre yeniden kullanılır (ör. detay sayfası → links).
+  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
   try {
     const a = new URL(hedef), b = new URL(r.url);
