@@ -1,7 +1,7 @@
 {
   "id": "animecix",
   "name": "AnimeciX",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Türkçe altyazılı anime dizileri ve filmleri",
   "author": "Eren",
   "language": "tr",
@@ -13,5 +13,12 @@
   ],
   "config": {
     "script": "main.js"
+  },
+  "api": 2,
+  "streamLinks": true,
+  "cache": {
+    "home": 900,
+    "search": 600,
+    "details": 21600
   }
 }

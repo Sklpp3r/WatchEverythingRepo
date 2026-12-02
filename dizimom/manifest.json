@@ -1,7 +1,7 @@
 {
   "id": "dizimom",
   "name": "DiziMom",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
   "author": "Eren",
   "language": "tr",
@@ -12,5 +12,12 @@
   ],
   "config": {
     "script": "main.js"
+  },
+  "api": 2,
+  "streamLinks": true,
+  "cache": {
+    "home": 900,
+    "search": 600,
+    "details": 21600
   }
 }

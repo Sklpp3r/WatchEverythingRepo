@@ -1,4 +1,4 @@
-// HDFilmCehennemi — Vanta eklentisi (sürüm 1.1.0)
+// HDFilmCehennemi — Vanta eklentisi (sürüm 1.1.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/hdfilmcehennemi.js üzerinde yapın.
 (() => {
 'use strict';
@@ -38,6 +38,36 @@ function yol(u) {
 
 class CloudflareHatasi extends Error {}
 
+// ---- Çekirdek: istek birleştirme, süre ölçümü, alan adı bildirimi (API 2) ---------------------
+const kayit = (...a) => { try { if (typeof log === 'function') log(a.join(' ')); } catch (_) {} };
+/** Site yeni alan adına taşındıysa SITE'yi günceller ve (destekleniyorsa) uygulamaya bildirir. */
+function adresDegisti(yeni) {
+  if (!yeni || yeni === SITE) return;
+  SITE = yeni;
+  try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(yeni); } catch (_) {}
+}
+// Aynı anda yapılan aynı GET istekleri tek istek olur; sonuç 5 sn bellekte tutulur (süreli imzalı adresler bayatlamasın diye kısa).
+const UCUSTA = new Map();
+async function istekGonder(a) {
+  const anahtar = a.method === 'GET' && !a.body ? a.url + '\n' + JSON.stringify(a.headers) + '\n' + a.followRedirects : '';
+  const eski = anahtar && UCUSTA.get(anahtar);
+  if (eski && Date.now() - eski.t < 5000) return eski.p;
+  const t0 = Date.now();
+  const p = host.request(a).then(r => {
+    const ms = Date.now() - t0;
+    if (ms > 2500) kayit('[' + AD + '] yavaş istek ' + ms + ' ms: ' + sadeHost(a.url) + (r.via ? ' (' + r.via + ')' : ''));
+    return r;
+  });
+  if (anahtar) {
+    UCUSTA.set(anahtar, { t: Date.now(), p });
+    p.catch(() => UCUSTA.delete(anahtar));
+    if (UCUSTA.size > 64) UCUSTA.delete(UCUSTA.keys().next().value);
+  }
+  return p;
+}
+// links() sırasında bulunan her bağlantı, uygulama destekliyorsa hemen gönderilir (akışlı sonuç).
+let YAYIN = null;
+
 /** host.request sarmalayıcı: Referer, form gövdesi, alan adı takibi, Cloudflare uyarısı. */
 async function istek(url, o) {
   o = o || {};
@@ -48,11 +78,11 @@ async function istek(url, o) {
     body = Object.entries(o.form).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : v)).join('&');
     headers['Content-Type'] = headers['Content-Type'] || 'application/x-www-form-urlencoded; charset=UTF-8';
   }
-  const r = await host.request({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false });
+  const r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false });
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
   try {
     const a = new URL(hedef), b = new URL(r.url);
-    if (a.origin === new URL(SITE).origin && a.origin !== b.origin && a.pathname === b.pathname) SITE = b.origin;
+    if (a.origin === new URL(SITE).origin && a.origin !== b.origin && a.pathname === b.pathname) adresDegisti(b.origin);
   } catch (_) {}
   if ((r.status === 403 || r.status === 503) && /Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(r.body)) {
     throw new CloudflareHatasi(AD + ': site Cloudflare doğrulaması istiyor, şu an açılamıyor (' + sadeHost(hedef) + ')');
@@ -127,7 +157,9 @@ async function vitrin(liste, yukle) {
 function baglanti(url, kaynak, o) {
   o = o || {};
   const h = Object.assign({ 'User-Agent': UA }, o.referer ? { Referer: o.referer } : {}, o.origin ? { Origin: o.origin } : {}, o.headers || {});
-  return { url: tam(url, o.base), source_name: kaynak, quality: o.quality || '', headers: h, subtitles: (o.subtitles || []).filter(s => s && s.file) };
+  const l = { url: tam(url, o.base), source_name: kaynak, quality: o.quality || '', headers: h, subtitles: (o.subtitles || []).filter(s => s && s.file) };
+  if (YAYIN) YAYIN(l);
+  return l;
 }
 const kalite = s => { const m = /(\d{3,4})p?/i.exec(String(s || '')); return m ? m[1] + 'p' : String(s || ''); };
 /** FirePlayer altyapılı oynatıcılar (…/video/<hash>): hdplayersystem, hlsmoly, anizmplayer vb. */
@@ -394,5 +426,24 @@ globalThis.extension = {
     return birlestir(await Promise.allSettled(isler));
   },
 };
+
+// ===== _ortak/cekirdek.js =====
+// ---- Çekirdek sarmalayıcı (API 2): her eklentinin sonuna eklenir --------------------------------
+// links(item, bolum, ctx): uygulama ctx.emit (ya da host.emitLink) verirse bağlantılar bulundukça
+// tek tek gönderilir; ilk çalışan kaynak, en yavaş çözücü beklenmeden oynatılabilir.
+// Eski uygulamalarda (emit yok) davranış aynıdır: tüm bağlantılar sonunda dizi olarak döner.
+(() => {
+  const e = globalThis.extension;
+  if (!e || e.__api) return;
+  const asilLinks = e.links;
+  e.links = async function (item, bolum, ctx) {
+    const emit = ctx && typeof ctx.emit === 'function' ? ctx.emit : typeof host.emitLink === 'function' ? l => host.emitLink(l) : null;
+    const gonderilen = new Set();
+    const onceki = YAYIN;
+    YAYIN = emit ? l => { if (!l || !l.url || gonderilen.has(l.url)) return; gonderilen.add(l.url); try { emit(l); } catch (_) {} } : null;
+    try { return await asilLinks.call(this, item, bolum, ctx); } finally { YAYIN = onceki; }
+  };
+  e.__api = 2;
+})();
 
 })();

@@ -5,7 +5,7 @@
     {
       "id": "animecix",
       "name": "AnimeciX",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Türkçe altyazılı anime dizileri ve filmleri",
       "author": "Eren",
       "language": "tr",
@@ -17,12 +17,19 @@
       ],
       "config": {
         "script": "animecix/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizibal",
       "name": "DiziBal",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Yabancı dizi, film ve anime arşivi",
       "author": "Eren",
       "language": "tr",
@@ -35,12 +42,19 @@
       ],
       "config": {
         "script": "dizibal/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizibol",
       "name": "DiziBol",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Yabancı dizi, film ve anime arşivi",
       "author": "Eren",
       "language": "tr",
@@ -53,12 +67,19 @@
       ],
       "config": {
         "script": "dizibol/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizipal",
       "name": "DiziPal",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
       "author": "Eren",
       "language": "tr",
@@ -71,12 +92,19 @@
       ],
       "config": {
         "script": "dizipal/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizigom",
       "name": "DiziGom",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Yabancı diziler Türkçe altyazılı, Full HD",
       "author": "Eren",
       "language": "tr",
@@ -88,12 +116,19 @@
       ],
       "config": {
         "script": "dizigom/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizimom",
       "name": "DiziMom",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
       "author": "Eren",
       "language": "tr",
@@ -104,12 +139,19 @@
       ],
       "config": {
         "script": "dizimom/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "dizilla",
       "name": "Dizilla",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
       "author": "Eren",
       "language": "tr",
@@ -120,12 +162,19 @@
       ],
       "config": {
         "script": "dizilla/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "fullhdfilmizlesene",
       "name": "FullHDFilmizlesene",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "En yeni filmler Full HD",
       "author": "Eren",
       "language": "tr",
@@ -136,12 +185,19 @@
       ],
       "config": {
         "script": "fullhdfilmizlesene/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "hdfilmcehennemi",
       "name": "HDFilmCehennemi",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "HD film ve dizi arşivi",
       "author": "Eren",
       "language": "tr",
@@ -153,12 +209,19 @@
       ],
       "config": {
         "script": "hdfilmcehennemi/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     },
     {
       "id": "sezonlukdizi",
       "name": "SezonlukDizi",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Güncel ve eski diziler, dublaj ve altyazılı",
       "author": "Eren",
       "language": "tr",
@@ -169,6 +232,13 @@
       ],
       "config": {
         "script": "sezonlukdizi/main.js"
+      },
+      "api": 2,
+      "streamLinks": true,
+      "cache": {
+        "home": 900,
+        "search": 600,
+        "details": 21600
       }
     }
   ]

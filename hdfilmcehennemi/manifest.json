@@ -1,7 +1,7 @@
 {
   "id": "hdfilmcehennemi",
   "name": "HDFilmCehennemi",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "HD film ve dizi arşivi",
   "author": "Eren",
   "language": "tr",
@@ -13,5 +13,12 @@
   ],
   "config": {
     "script": "main.js"
+  },
+  "api": 2,
+  "streamLinks": true,
+  "cache": {
+    "home": 900,
+    "search": 600,
+    "details": 21600
   }
 }

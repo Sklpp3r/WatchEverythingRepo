@@ -25,6 +25,9 @@ for (const e of ayar.plugins) {
     baseUrl: e.baseUrl,
     supportedTypes: e.supportedTypes,
     config: { script: 'main.js' },
+    api: 2,
+    streamLinks: true,
+    cache: Object.assign({ home: 900, search: 600, details: 21600 }, e.cache || {}),
   };
   const parcalar = ['temel', ...(e.libs || [])].map(l => `// ===== _ortak/${l}.js =====\n` + ortak(l));
   const kod = [
@@ -35,6 +38,8 @@ for (const e of ayar.plugins) {
     ...parcalar,
     `// ===== ${kaynakAdi}.js =====`,
     fs.readFileSync(path.join(KAYNAK, kaynakAdi + '.js'), 'utf8'),
+    `// ===== _ortak/cekirdek.js =====`,
+    ortak('cekirdek'),
     `})();`,
     '',
   ].join('\n');
@@ -46,4 +51,8 @@ for (const e of ayar.plugins) {
   console.log(`✔ ${e.id}  (${(kod.length / 1024).toFixed(1)} KB)`);
 }
 fs.writeFileSync(path.join(KOK, 'zimbabwe.json'), JSON.stringify(depo, null, 2) + '\n');
+// Alan adı listesi: uygulama bunu okuyup manifest.baseUrl'i ezer; site taşınınca yalnız bu dosya güncellenir.
+const alanlar = { updated: new Date().toISOString().slice(0, 10), domains: Object.fromEntries(depo.plugins.map(p => [p.id, p.baseUrl])) };
+fs.writeFileSync(path.join(KOK, 'alanlar.json'), JSON.stringify(alanlar, null, 2) + '\n');
+console.log('✔ alanlar.json');
 console.log(`✔ zimbabwe.json (${depo.plugins.length} eklenti)`);
