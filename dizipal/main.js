@@ -1,4 +1,4 @@
-// DiziPal — Vanta eklentisi (sürüm 1.0.0)
+// DiziPal — Vanta eklentisi (sürüm 2.0.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizipal.js üzerinde yapın.
 (() => {
 'use strict';
@@ -171,131 +171,192 @@ function dengeliJson(text, start) {
 }
 
 // ===== dizipal.js =====
-// DiziPal — WordPress tabanlı site; oynatıcı gömülü sayfadan /dl?op=get_stream ile akış adresi alır.
-const DEGIL = new Set(['diziler', 'filmler', 'animeler', 'kategori', 'dizi-kategori', 'platform', 'bolum', 'sayfa', 'page',
-  'iletisim', 'hakkimizda', 'giris', 'kayit', 'etiket', 'yazar', 'wp-admin', 'wp-content', 'gizlilik', 'kosullar', 'yapim', 'oyuncu']);
-const SEZON = /(\d+)\.?\s*Sezon/i, BOLUM = /(\d+)\.?\s*B[öo]l[üu]m/i;
+// DiziPal (dizipal1600 ve sonrası) — Next.js tabanlı site.
+// Oynatıcı adresi sayfadaki "player" verisinde AES-CBC ile şifreli (PBKDF2-SHA512, 999 tur);
+// çözülen adres dplayer82 "NP" oynatıcısıdır: window.NP_CONFIG + window.NP_GATE (SHA-256 iş kanıtı).
+const PAROLA = '3hPn4uCjTVtfYWcjIcoJQ4cL1WWk1qxXI39egLYOmNv6IblA7eKJz68uU3eLzux1biZLCms0quEjTYniGv5z1JcKbNIsDQFSeIZOBZJz4is6pD7UyWDggWWzTLBQbHcQFpBQdClnuQaMNUHtLHTpzCvZy33p6I7wFBvL4fnXBYH84aUIyWGTRvM2G5cfoNf4705tO2kv';
+const GIRIS = 'https://t.ly/dizipalgiris';
 
-const yolu = u => { try { return new URL(tam(u)).pathname; } catch (_) { return ''; } };
-const diziMi = u => /^\/(dizi|anime)\//.test(yolu(u));
-function icerikMi(u) {
-  const p = yolu(u);
-  if (diziMi(u)) return true;
-  const parca = p.split('/').filter(Boolean);
-  return parca.length === 1 && !DEGIL.has(parca[0].toLowerCase());
+// ---- Alan adı: site sürekli numara değiştiriyor (dizipal1600 → 1601 …) ----------------------
+let adresBulundu = false;
+async function adresiGuncelle() {
+  if (adresBulundu) return;
+  adresBulundu = true;
+  try {
+    const r = await istek(SITE + '/', { followRedirects: true });
+    if (r.status < 400) return; // istek() yönlendirmeyi SITE'ye zaten işledi
+  } catch (e) { if (e instanceof CloudflareHatasi) return; }
+  // Site açılmadıysa giriş kısaltmasından güncel numarayı bul.
+  try {
+    const r = await host.request({ url: GIRIS, method: 'GET', headers: { 'User-Agent': UA }, followRedirects: false });
+    const hedef = decodeURIComponent((r.headers && (r.headers.location || r.headers.Location)) || r.url || '');
+    const no = (/dizipal\s*\+?(\d{3,5})/i.exec(hedef) || [])[1];
+    if (no) SITE = 'https://dizipal' + no + '.com';
+    else if (/^https?:\/\/(www\.)?dizipal\d+\./i.test(hedef)) SITE = new URL(hedef).origin;
+  } catch (_) {}
 }
+const sayfa = async (u, o) => { await adresiGuncelle(); return metin(u, o); };
 
-function kart(el) {
-  const a = ilk(el.html, 'a[href]');
-  if (!a) return null;
+// ---- Kartlar -----------------------------------------------------------------------------
+const turu = u => (/^\/movies\//.test(yol(u)) ? 'movie' : 'series');
+function kart(a) {
   const href = tam(ozn(a, 'href'));
-  const baslik = coz(ozn(a, 'title') || a.text).trim();
-  if (!baslik || !icerikMi(href)) return null;
-  return {
-    id: yol(href),
-    title: baslik,
-    type: /^\/anime\//.test(yolu(href)) ? 'anime' : diziMi(href) ? 'series' : 'movie',
-    poster: gorsel(ilk(el.html, 'img')),
-  };
+  if (!/^\/(series|movies)\//.test(yol(href))) return null;
+  const baslik = coz(yazi(a.html, 'span.tt') || yazi(a.html, 'span.ft1') || ozn(a, 'aria-label').split(',')[0] || ozn(ilk(a.html, 'img'), 'alt')).trim();
+  if (!baslik) return null;
+  const alt = sec(a.html, 'span').map(s => coz(s.text).trim()).find(t => /\b(19|20)\d{2}\b/.test(t)) || '';
+  const p = sec(a.html, 'span').map(s => coz(s.text).trim()).find(t => /^\d{1,2}[.,]\d$/.test(t));
+  return { id: yol(href), title: baslik, type: turu(href), poster: gorsel(ilk(a.html, 'img')), year: yil(alt), rating: puan(p) };
 }
-const kartlar = html => tekil(sec(html, 'div.post-item').map(kart).filter(Boolean), x => x.id);
+const kartlar = html => tekil(sec(html, 'a.tc[href]').map(kart).filter(Boolean), x => x.id);
 
-function bolumleriEkle(html, liste, sezon) {
-  for (const el of sec(html, 'div.episode-item')) {
-    const a = ilk(el.html, 'h4 a[href]') || ilk(el.html, 'a[href]');
-    if (!a) continue;
-    const href = tam(ozn(a, 'href'));
-    const h4 = sec(el.html, 'h4');
-    const alt = h4[1] ? coz(h4[1].text).trim() : '';
-    const ad = coz(a.text).trim();
-    const etiket = coz(ozn(a, 'title')).trim();
-    const kaynakMetin = etiket + ' ' + alt + ' ' + href.replace(/-/g, ' ');
-    liste.push({
-      id: yol(href),
-      title: ad && !BOLUM.test(ad) ? ad : (etiket || ad).replace(/\s*izle$/i, ''),
-      season: sezon || sayi((SEZON.exec(kaynakMetin) || [])[1]) || 1,
-      episode_num: sayi((BOLUM.exec(kaynakMetin) || [])[1]),
-      poster: gorsel(ilk(el.html, 'img')),
-    });
+// ---- Sayfadaki Next.js verisi ------------------------------------------------------------------
+const duzlestir = html => String(html || '').replace(/\\+"/g, '"');
+function oynaticiVerisi(html) {
+  const t = duzlestir(html);
+  const i = t.indexOf('"player":{"kind"');
+  if (i < 0) return null;
+  return jsonDene(dengeliJson(t, i + 9) || '');
+}
+const hexB64 = h => btoa(String(h || '').replace(/[^0-9a-f]/gi, '').match(/../g).map(x => String.fromCharCode(parseInt(x, 16))).join(''));
+async function sifreCoz(enc, parola) {
+  const anahtar = await host.pbkdf2({ password: parola || PAROLA, salt: enc.salt, saltEncoding: 'hex', iterations: 999, keyLength: 32, hash: 'SHA512' });
+  const duz = await host.aesCbcDecryptRaw({ payload: enc.ciphertext, key: anahtar, iv: hexB64(enc.iv) });
+  return tam(kacisiCoz(String(duz || '').trim().replace(/^"|"$/g, '')));
+}
+async function gomuluAdres(html) {
+  const v = oynaticiVerisi(html);
+  if (v && v.enc && v.enc.ciphertext) return sifreCoz(v.enc, v.k);
+  const t = duzlestir(html);
+  const m = /"ciphertext":"([^"]+)","iv":"([0-9a-f]+)","salt":"([0-9a-f]+)"/i.exec(t);
+  if (m) return sifreCoz({ ciphertext: m[1], iv: m[2], salt: m[3] });
+  const f = ilk(html, 'iframe[src]');
+  return f ? tam(ozn(f, 'src')) : '';
+}
+
+// ---- NP oynatıcısı (dplayer82 / pichive) ---------------------------------------------------------
+/** Saf JS SHA-256; NP_GATE'in beklediği gibi 8 adet 32-bit (big-endian) kelime döndürür. */
+const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+function sha256(msg) {
+  const b = unescape(encodeURIComponent(String(msg)));
+  const l = b.length, n = ((l + 8 >> 6) + 1) * 16, w = new Array(n).fill(0);
+  for (let i = 0; i < l; i++) w[i >> 2] |= b.charCodeAt(i) << (24 - (i % 4) * 8);
+  w[l >> 2] |= 0x80 << (24 - (l % 4) * 8);
+  w[n - 1] = l * 8;
+  const r = (x, c) => (x >>> c) | (x << (32 - c));
+  let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const W = new Array(64);
+  for (let j = 0; j < n; j += 16) {
+    for (let i = 0; i < 16; i++) W[i] = w[j + i];
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      if (i >= 16) {
+        const s0 = r(W[i - 15], 7) ^ r(W[i - 15], 18) ^ (W[i - 15] >>> 3), s1 = r(W[i - 2], 17) ^ r(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+    }
+    H = [H[0] + a | 0, H[1] + bb | 0, H[2] + c | 0, H[3] + d | 0, H[4] + e | 0, H[5] + f | 0, H[6] + g | 0, H[7] + h | 0];
   }
+  return H.map(x => x >>> 0);
 }
+/** Sayfanın kendi NP_GATE fonksiyonunu çalıştırır (her sayfada sabitleri/indeksi değişiyor). */
+function kapiDegeri(html, kapi) {
+  if (!kapi || !kapi.n) return '';
+  const kod = (/window\.NP_GATE\s*=\s*(function\s*\([^)]*\)\s*\{[\s\S]*?\})\s*;\s*window\./.exec(html) || [])[1];
+  if (kod) {
+    try { const f = new Function('return (' + kod + ');')(); const p = f(kapi.n, sha256); if (p) return String(p); } catch (_) {}
+  }
+  const b = kapi.b || 12;
+  for (let i = 0; i < 1e7; i++) {
+    const q = i.toString(36);
+    if (sha256(kapi.n + ':' + q)[0] >>> (32 - b) === 0) return q;
+  }
+  return '';
+}
+const pEkle = (u, p) => (p ? u + (u.includes('?') ? '&' : '?') + 'p=' + encodeURIComponent(p) : u);
 
-async function gomuluCoz(embed) {
+async function npOynatici(embed, etiket) {
   const html = await metin(embed, { referer: SITE + '/' });
+  const i = html.search(/window\.NP_CONFIG\s*=/);
+  if (i < 0) return genelCozucu(embed, SITE + '/', etiket);
+  const cfg = jsonDene(dengeliJson(html, html.indexOf('{', i)) || '');
+  if (!cfg || !cfg.sources) return [];
   const kok = new URL(embed).origin;
-  let akis = (/file\s*:\s*"([^"]+)"/.exec(html) || [])[1];
-  if (!akis) {
-    const yollar = [...html.matchAll(/fetch\('([^']+)'\)/g)].map(m => m[1]);
-    const p = yollar.find(x => x.includes('get_stream')) || yollar[0];
-    if (!p) return genelCozucu(embed, SITE + '/', AD);
-    const j = await metin(tam(p, kok), {
-      referer: embed,
-      headers: { Origin: kok, Accept: 'application/json, text/javascript, */*; q=0.01', 'X-Requested-With': 'XMLHttpRequest' },
-    });
-    akis = kacisiCoz((/"url"\s*:\s*"([^"]+)"/.exec(j) || [])[1] || '');
-  }
-  if (!akis) return genelCozucu(embed, SITE + '/', AD);
-  const altyazi = [];
-  const sub = (/subtitle"?\s*:\s*"([^"]+)"/.exec(html) || [])[1] || '';
-  for (const parca of sub.split(',')) {
-    const dil = (/\[([^\]]*)\]/.exec(parca) || [])[1] || 'Altyazı';
-    const dosya = parca.replace(/\[[^\]]*\]/g, '').trim();
-    if (/^(https?:)?\/\//.test(dosya) || dosya.startsWith('/')) altyazi.push({ label: dil, file: tam(dosya, kok) });
-  }
-  return [baglanti(akis, AD, { referer: embed, origin: kok, subtitles: altyazi })];
+  const p = kapiDegeri(html, cfg.gate);
+  const altyazi = (cfg.subtitles || []).filter(s => s.url).map(s => ({ label: s.label || s.lang || 'Altyazı', file: pEkle(tam(s.url, embed), p) }));
+  return cfg.sources.filter(s => s.master).map(s => {
+    const ad = cfg.sources.length > 1 ? etiket + ' · ' + (s.title || s.kind) : etiket;
+    return baglanti(pEkle(tam(s.master, embed), p), ad, { referer: embed, origin: kok, subtitles: altyazi, quality: '1080p' });
+  });
 }
 
 globalThis.extension = {
   async home() {
     return vitrin([
-      ['Yeni Diziler', '/diziler/page/1/'],
-      ['Yeni Filmler', '/filmler/page/1/'],
-      ['Animeler', '/animeler/page/1/'],
-      ['Netflix', '/platform/netflix/page/1/'],
-      ['Exxen', '/platform/exxen/page/1/'],
-      ['Amazon Prime', '/platform/prime-video/page/1/'],
-      ['Disney+', '/platform/disney/page/1/'],
-      ['HBO Max', '/platform/hbomax/page/1/'],
-    ], async adres => kartlar(await metin(adres)));
+      ['Trend Diziler', '/'],
+      ['Diziler', '/yabanci-dizi-izle'],
+      ['Filmler', '/film-izle'],
+      ['Trendler', '/trendler'],
+      ['Platformlar', '/platform-bolumler'],
+      ['Keşfet', '/kesfet'],
+    ], async adres => kartlar(await sayfa(adres)));
   },
 
   async search(q) {
-    return kartlar(await metin('/?s=' + encodeURIComponent(q.trim())));
+    return kartlar(await sayfa('/arama-yap?s=' + encodeURIComponent(q.trim())));
   },
 
   async details(item) {
-    const html = await metin(item.id);
-    const h1 = ilk(html, 'h1');
+    const html = await sayfa(item.id);
+    const ld = jsonLd(html).find(x => /^(Movie|TVSeries)$/.test(x['@type'])) || {};
+    const gorselAl = x => (x && (x.url || (Array.isArray(x) ? x[0] : x))) || '';
     const d = {
-      title: (h1 && kendiMetni(h1.html)) || item.title,
-      poster: ozn(ilk(html, "meta[property='og:image']"), 'content') || item.poster,
-      description: coz(ozn(ilk(html, "meta[name='description']"), 'content')),
-      year: sayi(yazi(html, "a[href*='/yapim/']")) || 0,
-      genres: tekil(sec(html, "a[href*='kategori/'][rel=tag]").map(a => coz(a.text).trim()), x => x),
+      title: coz(ld.name || '') || yazi(html, 'h1') || item.title,
+      poster: tam(gorselAl(ld.image)) || tam(ozn(ilk(html, "meta[property='og:image']"), 'content')) || item.poster,
+      description: coz(ld.description || '') || coz(ozn(ilk(html, "meta[name='description']"), 'content')),
+      year: yil(ld.datePublished) || item.year || 0,
+      rating: puan(ld.aggregateRating && ld.aggregateRating.ratingValue) || item.rating || 0,
+      genres: [].concat(ld.genre || []).map(String).slice(0, 8),
     };
-    if (!diziMi(item.id)) return Object.assign(d, { type: 'movie', episodes: [] });
-
+    if (ld['@type'] === 'Movie' || turu(item.id) === 'movie') return Object.assign(d, { type: 'movie', episodes: [] });
     const bolumler = [];
-    const sezonlar = tekil(sec(html, '#season-options-list a[href]').map(a => tam(ozn(a, 'href'))), x => x);
-    if (sezonlar.length) {
-      const sayfalar = await Promise.allSettled(sezonlar.map(u => metin(u)));
-      sayfalar.forEach((r, i) => {
-        if (r.status === 'fulfilled') bolumleriEkle(r.value, bolumler, sayi((/[?&]sezon=(\d+)/.exec(sezonlar[i]) || [])[1]));
-      });
+    for (const sz of [].concat(ld.containsSeason || [])) {
+      for (const e of [].concat(sz.episode || [])) {
+        if (e && e.url) bolumler.push({ id: yol(e.url), title: coz(e.name || ''), season: +sz.seasonNumber || 1, episode_num: +e.episodeNumber || 0, description: coz(e.description || '') });
+      }
     }
-    if (!bolumler.length) bolumleriEkle(html, bolumler, 0);
-    d.type = /^\/anime\//.test(yolu(item.id)) ? 'anime' : 'series';
-    d.episodes = tekil(bolumler, b => b.id).sort((a, b) => a.season - b.season || a.episode_num - b.episode_num);
+    if (!bolumler.length) {
+      for (const a of sec(html, 'a[href*="/bolum/"]')) {
+        const m = /\/bolum\/.+-(\d+)x(\d+)/.exec(ozn(a, 'href'));
+        if (m) bolumler.push({ id: yol(tam(ozn(a, 'href'))), title: m[2] + '. Bölüm', season: +m[1], episode_num: +m[2] });
+      }
+    }
+    d.type = 'series';
+    d.episodes = tekil(bolumler, x => x.id).sort((x, y) => x.season - y.season || x.episode_num - y.episode_num);
     return d;
   },
 
   async links(item, bolum) {
-    const html = await metin(bolum ? bolum.id : item.id);
-    const f = ilk(html, 'div.responsive-player iframe') || ilk(html, 'div.player-area iframe') ||
-      ilk(html, '.series-player-container iframe') || ilk(html, 'div#vast_new iframe');
-    const src = f && tam(ozn(f, 'src') || ozn(f, 'data-src'));
-    if (!src) return [];
-    try { return await gomuluCoz(src); } catch (_) { return genelCozucu(src, SITE + '/', AD); }
+    const adres = bolum ? bolum.id : item.id;
+    const html = await sayfa(adres, { referer: SITE + '/' });
+    const v = oynaticiVerisi(html) || {};
+    // "Altyazılı" ve "Türkçe Dublaj" seçenekleri aynı oynatıcıya çıkıyor; dublaj master'daki ses izi.
+    // Yine de farklı bir oynatıcıya giden seçenek olursa onu da ekle.
+    const sayfalar = [Promise.resolve(html)];
+    for (const s of (v.sources || []).filter(s => s && s.href && !s.on && yol(tam(s.href)) !== yol(tam(adres)))) {
+      sayfalar.push(sayfa(s.href, { referer: tam(adres) }));
+    }
+    const adresler = (await Promise.allSettled(sayfalar.map(p => p.then(gomuluAdres))))
+      .map(r => (r.status === 'fulfilled' ? r.value : '')).filter(Boolean);
+    const gomululer = tekil(adresler, x => x);
+    const isler = gomululer.map((u, i) => npOynatici(u, gomululer.length > 1 ? AD + ' ' + (i + 1) : AD));
+    return birlestir(await Promise.allSettled(isler));
   },
 };
 

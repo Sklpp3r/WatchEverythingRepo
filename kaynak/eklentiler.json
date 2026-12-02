@@ -24,8 +24,8 @@
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizipal", "name": "DiziPal", "version": "1.0.0",
-      "baseUrl": "https://dizipal3010.com",
+      "id": "dizipal", "name": "DiziPal", "version": "2.0.0",
+      "baseUrl": "https://dizipal1600.com",
       "supportedTypes": ["series", "movie", "anime"],
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı"
     },

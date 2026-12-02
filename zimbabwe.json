@@ -58,12 +58,12 @@
     {
       "id": "dizipal",
       "name": "DiziPal",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
       "author": "Eren",
       "language": "tr",
-      "iconUrl": "https://www.google.com/s2/favicons?domain=dizipal3010.com&sz=128",
-      "baseUrl": "https://dizipal3010.com",
+      "iconUrl": "https://www.google.com/s2/favicons?domain=dizipal1600.com&sz=128",
+      "baseUrl": "https://dizipal1600.com",
       "supportedTypes": [
         "series",
         "movie",
