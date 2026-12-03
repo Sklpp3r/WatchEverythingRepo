@@ -69,9 +69,20 @@ async function oynaticiHedefi(playerUrl, referer) {
 // host.sniff ile (sayfa gizli tarayıcıda gerçekten açılır) çözülür.
 let YONLENDIRME_OKUNMUYOR = false;
 const SNIFF_DESENI = 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|\\.m3u8|\\.mpd|\\.mp4|ok\\.ru/videoembed|vidmoly\\.[a-z]+/|filemoon|byse|voe\\.|uqload|abyss|short\\.icu|streamtape|dood|vids\\.st/e/|upbolt|streamcash|drive\\.google';
-async function sniffHedef(playerUrl, referer) {
-  if (typeof host.sniff !== 'function') return null;
-  try { const s = await host.sniff(playerUrl, { pattern: SNIFF_DESENI, referer, timeoutMs: 15000 }); return s && s.url ? s : null; } catch (_) { return null; }
+let SNIFF_DURUM = '';
+async function sniffHedef(playerUrl, referer, desen) {
+  if (typeof host.sniff !== 'function') { SNIFF_DURUM = 'host.sniff yok'; return null; }
+  const t0 = Date.now();
+  try {
+    const s = await host.sniff(playerUrl, { pattern: desen || SNIFF_DESENI, referer, timeoutMs: 15000 });
+    SNIFF_DURUM = s && s.url ? 'sniff ' + (Date.now() - t0) + ' ms → ' + s.url.slice(0, 80) : 'sniff boş döndü (' + (Date.now() - t0) + ' ms)';
+    kayit('[' + AD + '] ' + playerUrl.replace(/^https?:\/\//, '') + ': ' + SNIFF_DURUM);
+    return s && s.url ? s : null;
+  } catch (e) {
+    SNIFF_DURUM = 'sniff hatası: ' + (e && e.message || e) + ' (' + (Date.now() - t0) + ' ms)';
+    kayit('[' + AD + '] ' + playerUrl.replace(/^https?:\/\//, '') + ': ' + SNIFF_DURUM);
+    return null;
+  }
 }
 async function kaynakCoz(playerUrl, ad, referer) {
   let hedef = '';
@@ -81,7 +92,7 @@ async function kaynakCoz(playerUrl, ad, referer) {
   }
   if (!hedef) {
     const s = await sniffHedef(playerUrl, referer);
-    if (!s) throw new Error(AD + ': oynatıcı adresi alınamadı (' + playerUrl + ')');
+    if (!s) throw new Error(AD + ': oynatıcı adresi alınamadı (' + playerUrl + '; ' + SNIFF_DURUM + ')');
     if (!/puffytr\./i.test(s.url) && /\.(m3u8|mpd|mp4)(\?|$)/i.test(s.url)) {
       const h = s.headers || {};
       return [baglanti(s.url, ad, { headers: h, referer: h.Referer || h.referer || referer })];
@@ -162,6 +173,15 @@ globalThis.extension = {
     }
     const html = await metin(sayfa, { sakla: 600 });
     const XHR = { referer: sayfa, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/javascript, */*; q=0.01' } };
+    // 0) En hızlı yol: bölüm sayfasını gizli tarayıcıda aç; sayfanın kendiliğinden yüklediği varsayılan oynatıcıyı
+    //    (Beta Player → puffytr) yakala. /player yönlendirmesi ve CORS sorunu yok.
+    const varsayilanIs = (async () => {
+      const s = await sniffHedef(sayfa, SITE + '/', 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|\\.m3u8|master\\.txt');
+      if (!s) return [];
+      if (/puffytr\./i.test(s.url)) return puffy(s.url, AD + ' - Beta Player');
+      const h = s.headers || {};
+      return [baglanti(s.url, AD, { headers: h, referer: h.Referer || h.referer || sayfa })];
+    })().catch(() => []);
 
     // 1) Çevirmenler (fansub): ham HTML'de yalnız bunlar var → button.v3-translator-button[data-sources="…/bolum/<b>/cevirmen/<c>"]
     const cevirmenler = [];
@@ -190,6 +210,8 @@ globalThis.extension = {
     if (ifr) videolar.unshift({ vid: ifr, ad: AD, apiUrl: '' });
     const tekVideo = tekil(videolar, x => x.vid);
     if (!tekVideo.length) {
+      const v = await varsayilanIs;
+      if (v.length) return v;
       const neden = ceviriler.length ? ceviriler.length + ' çevirmen bulundu ama video listesi alınamadı (' + (listeler.find(r => r.status === 'rejected') || { reason: { message: 'boş liste' } }).reason.message + ')' : 'çevirmen düğmesi (data-sources) yok';
       throw new Error(AD + ': sayfada oynatıcı bulunamadı — ' + neden + ' (' + html.length + ' bayt)');
     }
@@ -207,8 +229,9 @@ globalThis.extension = {
     // Ilk kaynak (genelde Beta Player) once; diğerleri onun ardından (ilk bağlantı beklemesin).
     const sinirli = (p, sn, ad) => Promise.race([p, new Promise((_, red) => setTimeout(() => red(new Error(ad + ': ' + sn + ' sn içinde çözülemedi')), sn * 1000))]);
     const [ilk, ...kalan] = tekVideo;
-    const ilkIs = sinirli(coz1(ilk), 25, ilk.ad).catch(e => { kayit('[' + AD + '] ' + e.message); return []; });
-    const digerleri = ilkIs.then(() => sirali(kalan, 4, v => sinirli(coz1(v), 18, v.ad)));
+    const ilkIs = varsayilanIs.then(v => v.length ? v : sinirli(coz1(ilk), 25, ilk.ad)).catch(e => { kayit('[' + AD + '] ' + e.message); return []; });
+    // Puffytr tabanlı kaynaklar (Beta Player/Aincrad) varsayılanla aynı akışı verir; diğerleri sonra, 2'şer 2'şer.
+    const digerleri = ilkIs.then(ilkL => sirali(ilkL.length ? tekVideo.filter(v => !/beta player/i.test(v.ad)) : kalan, 2, v => sinirli(coz1(v), 18, v.ad)));
     const ilkSonuc = await ilkIs;
     if (!YAYIN && ilkSonuc.length) {
       const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
