@@ -1,7 +1,7 @@
 {
   "id": "anizm",
   "name": "Anizm",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler",
   "author": "Eren",
   "language": "tr",
@@ -13,11 +13,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "one piece"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "7da41346635a734029872c831072282aca64616d1801be1afce1353b9f9ef0fc"
 }

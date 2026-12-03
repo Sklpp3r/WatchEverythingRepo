@@ -1,7 +1,7 @@
 {
   "id": "dizipal",
   "name": "DiziPal",
-  "version": "2.1.9",
+  "version": "2.3.0",
   "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
   "author": "Eren",
   "language": "tr",
@@ -15,11 +15,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "mobland"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "220d14e1e1624f5ea9e67daa525195ac83ecd8da467e6eff532a85550f3d83c9"
 }

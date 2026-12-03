@@ -25,8 +25,10 @@ for (const e of ayar.plugins) {
     baseUrl: e.baseUrl,
     supportedTypes: e.supportedTypes,
     config: { script: 'main.js' },
-    api: 2,
+    apiVersion: 3,
     streamLinks: true,
+    posterShape: e.posterShape || 'poster',
+    test: e.test || { search: e.testArama || 'a' },
     cache: Object.assign({ home: 900, search: 600, details: 21600 }, e.cache || {}),
   };
   const parcalar = ['temel', ...(e.libs || [])].map(l => `// ===== _ortak/${l}.js =====\n` + ortak(l));
@@ -49,6 +51,7 @@ for (const e of ayar.plugins) {
   const dir = path.join(KOK, e.id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'main.js'), kod);
+  manifest.sha256 = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, 'main.js'))).digest('hex');
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   depo.plugins.push(Object.assign({}, manifest, { config: { script: `${e.id}/main.js` } }));
   console.log(`✔ ${e.id}  (${(kod.length / 1024).toFixed(1)} KB)`);

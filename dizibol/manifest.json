@@ -1,7 +1,7 @@
 {
   "id": "dizibol",
   "name": "DiziBol",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Yabancı dizi, film ve anime arşivi",
   "author": "Eren",
   "language": "tr",
@@ -15,11 +15,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "game"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "18bc39071fb16147fe39e172b987cb959db4cd74d156e14f9fd214657d7823ba"
 }

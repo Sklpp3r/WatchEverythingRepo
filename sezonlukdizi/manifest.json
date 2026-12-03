@@ -1,7 +1,7 @@
 {
   "id": "sezonlukdizi",
   "name": "SezonlukDizi",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Güncel ve eski diziler, dublaj ve altyazılı",
   "author": "Eren",
   "language": "tr",
@@ -13,11 +13,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "game"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "360b1328904a2b9393e8a658983854774a8b30c75ad47faf1ac2bc1ba37f8117"
 }

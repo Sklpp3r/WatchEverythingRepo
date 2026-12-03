@@ -1,7 +1,7 @@
 {
   "id": "dizilla",
   "name": "Dizilla",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
   "author": "Eren",
   "language": "tr",
@@ -13,11 +13,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "game"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "5074328bebd767c595b08b6ef8b4aa1f822d0fc3236038d28409e98181668a7c"
 }

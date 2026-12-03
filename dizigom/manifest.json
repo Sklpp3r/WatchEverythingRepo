@@ -1,7 +1,7 @@
 {
   "id": "dizigom",
   "name": "DiziGom",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Yabancı diziler Türkçe altyazılı, Full HD",
   "author": "Eren",
   "language": "tr",
@@ -14,11 +14,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "game"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "8e82d89ef7f15a52363f1ff60a0761c0dfc53d2408febdffeadb4f848c6948be"
 }

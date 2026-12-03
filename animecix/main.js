@@ -1,4 +1,4 @@
-// AnimeciX — Vanta eklentisi (sürüm 1.0.8)
+// AnimeciX — Vanta eklentisi (sürüm 1.1.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/animecix.js üzerinde yapın.
 (() => {
 'use strict';
@@ -54,7 +54,14 @@ class CloudflareHatasi extends Error {}
 const CF_COZULEN = new Set();
 
 // ---- Çekirdek: istek birleştirme, süre ölçümü, alan adı bildirimi (API 2) ---------------------
-const kayit = (...a) => { try { if (typeof log === 'function') log(a.join(' ')); } catch (_) {} };
+// API 3: o anki çağrının ctx'i (iptal sinyali, günlük). Çekirdek sarmalayıcı her çağrıda ayarlar.
+let AKTIF_CTX = null;
+const kayit = (...a) => {
+  try {
+    if (AKTIF_CTX && typeof AKTIF_CTX.log === 'function') return AKTIF_CTX.log(a.join(' '));
+    if (typeof log === 'function') log(a.join(' ')); else if (typeof console !== 'undefined') console.log(a.join(' '));
+  } catch (_) {}
+};
 /** Site yeni alan adına taşındıysa SITE'yi günceller ve (destekleniyorsa) uygulamaya bildirir. */
 function adresDegisti(yeni) {
   if (!yeni || yeni === SITE || siteAnahtari(yeni) !== siteAnahtari(TABAN)) return;
@@ -68,6 +75,7 @@ async function istekGonder(a, saklaMs) {
   const eski = anahtar && UCUSTA.get(anahtar);
   if (eski && Date.now() - eski.t < Math.max(5000, eski.ms || 0, saklaMs || 0)) return eski.p;
   const t0 = Date.now();
+  if (AKTIF_CTX && AKTIF_CTX.signal && !a.signal) a = Object.assign({}, a, { signal: AKTIF_CTX.signal });
   const p = host.request(a).then(r => {
     const ms = Date.now() - t0;
     if (ms > 2500) kayit('[' + AD + '] yavaş istek ' + ms + ' ms: ' + sadeHost(a.url) + (r.via ? ' (' + r.via + ')' : ''));
@@ -221,10 +229,26 @@ async function vitrin(liste, yukle) {
 function baglanti(url, kaynak, o) {
   o = o || {};
   const h = Object.assign({ 'User-Agent': UA }, o.referer ? { Referer: o.referer } : {}, o.origin ? { Origin: o.origin } : {}, o.headers || {});
-  const l = { url: tam(url, o.base), source_name: kaynak, quality: o.quality || '', headers: h, subtitles: (o.subtitles || []).filter(s => s && s.file) };
+  const u = tam(url, o.base);
+  const ad = String(kaynak || '');
+  // API 3 alanları: altyazı {label, lang, url, headers}; tür, dil ve grup ipuçları.
+  const altyazi = (o.subtitles || []).map(x => x && (x.url || x.file) ? {
+    label: x.label || 'Altyazı', lang: x.lang || dilKodu(x.label), url: tam(x.url || x.file, o.base), file: tam(x.url || x.file, o.base),
+    headers: x.headers || { Referer: h.Referer || '', 'User-Agent': h['User-Agent'] },
+  } : null).filter(Boolean);
+  const l = { url: u, source_name: ad, quality: o.quality || '', headers: h, subtitles: altyazi };
+  const tur = o.type || (/\.m3u8(\?|$)|\/master\.(?:txt|m3u8)|\/(?:hls|hls2)\/|\.urlset\/|[?&]type=hls|\/nm\.php\?/i.test(u) ? 'hls' : /\.mpd(\?|$)/i.test(u) ? 'dash' : /\.(mp4|mkv|webm)(\?|$)/i.test(u) ? 'mp4' : '');
+  if (tur) l.type = tur;
+  const dil = o.lang || (/dublaj|\bdub\b|türkçe ses/i.test(ad) ? 'tr-dub' : /altyaz|\bsub\b/i.test(ad) ? 'tr-sub' : /orijinal|original|\borig\b/i.test(ad) ? 'orig' : '');
+  if (dil) l.lang = dil;
+  l.group = o.group || (AD + ':' + ad.replace(/\s*[-·]\s*\d{3,4}p$/i, '').trim());
+  if (o.priority != null) l.priority = o.priority;
+  if (o.proxy) l.proxy = o.proxy;
+  if (o.filename) l.filename = o.filename;
   if (YAYIN) YAYIN(l);
   return l;
 }
+const dilKodu = s => (/t[üu]rk|^tr\b/i.test(s || '') ? 'tr' : /ingiliz|english|^en\b/i.test(s || '') ? 'en' : /alman|german|^de\b/i.test(s || '') ? 'de' : '');
 const kalite = s => { const m = /(\d{3,4})p?/i.exec(String(s || '')); return m ? m[1] + 'p' : String(s || ''); };
 /** FirePlayer altyapılı oynatıcılar (…/video/<hash>): hdplayersystem, hlsmoly, anizmplayer vb. */
 async function firePlayer(url, referer, kaynak) {
@@ -243,6 +267,16 @@ async function genelCozucu(url, referer, kaynak) {
   let l = [];
   try { l = await host.extract(url, { referer, sourceName: kaynak || sadeHost(url) }); } catch (_) {}
   if (!l.length && /\/video\/[0-9a-zA-Z]{16,}/.test(url)) l = await firePlayer(url, referer, kaynak).catch(() => []);
+  // API 3 yedeği: gömülü sayfayı gizli tarayıcıda açıp oynatıcının istediği akışı yakala.
+  if (!l.length && typeof host.sniff === 'function') {
+    try {
+      const s = await host.sniff(url, { referer, timeoutMs: 20000 });
+      if (s && s.url) {
+        const h = Object.assign({}, s.headers || {});
+        l = [baglanti(s.url, kaynak || sadeHost(url), { referer: h.referer || h.Referer || url, origin: h.origin || h.Origin, headers: h })];
+      }
+    } catch (_) {}
+  }
   return l;
 }
 /** Bağlantı listelerini birleştirir, tekrarları atar. */
@@ -456,6 +490,17 @@ globalThis.extension = {
 (() => {
   const e = globalThis.extension;
   if (!e || e.__api) return;
+  // API 3: her çağrının ctx'ini (iptal sinyali, günlük) ortak koda ver. ctx'in yeri: home 0, search/details/suggest 1, links 2, catalog 3.
+  const ctxSar = (ad, yer) => {
+    const f = e[ad];
+    if (typeof f !== 'function') return;
+    e[ad] = async function (...args) {
+      const c = args[yer];
+      const onceki = AKTIF_CTX;
+      if (c && typeof c === 'object' && (c.signal || c.log || c.emit)) AKTIF_CTX = c;
+      try { return await f.apply(this, args); } finally { AKTIF_CTX = onceki; }
+    };
+  };
   const asilLinks = e.links;
   e.links = async function (item, bolum, ctx) {
     const emit = ctx && typeof ctx.emit === 'function' ? ctx.emit : typeof host.emitLink === 'function' ? l => host.emitLink(l) : null;
@@ -492,7 +537,20 @@ globalThis.extension = {
     if (hata) throw hata;
     return sonuc;
   };
-  e.__api = 2;
+  // details: API 3 bölüm alanı "episode" (eski eklentiler episode_num yazar); ikisi de doldurulur.
+  const asilDetails2 = e.details;
+  e.details = async function () {
+    const d = await asilDetails2.apply(this, arguments);
+    if (d && Array.isArray(d.episodes)) {
+      for (const b of d.episodes) {
+        if (b.episode == null && b.episode_num != null) b.episode = b.episode_num;
+        if (b.episode_num == null && b.episode != null) b.episode_num = b.episode;
+      }
+    }
+    return d;
+  };
+  ctxSar('home', 0); ctxSar('search', 1); ctxSar('details', 1); ctxSar('links', 2); ctxSar('catalog', 3); ctxSar('suggest', 1);
+  e.__api = 3;
 })();
 
 })();

@@ -1,7 +1,7 @@
 {
   "id": "hdfilmcehennemi",
   "name": "HDFilmCehennemi",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "HD film ve dizi arşivi",
   "author": "Eren",
   "language": "tr",
@@ -14,11 +14,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "batman"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "52529f5f6fd65210d3e3e95f514dca7fbccbbaa7316c2dc5ee292c5404027bbc"
 }

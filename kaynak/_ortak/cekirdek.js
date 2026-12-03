@@ -5,6 +5,17 @@
 (() => {
   const e = globalThis.extension;
   if (!e || e.__api) return;
+  // API 3: her çağrının ctx'ini (iptal sinyali, günlük) ortak koda ver. ctx'in yeri: home 0, search/details/suggest 1, links 2, catalog 3.
+  const ctxSar = (ad, yer) => {
+    const f = e[ad];
+    if (typeof f !== 'function') return;
+    e[ad] = async function (...args) {
+      const c = args[yer];
+      const onceki = AKTIF_CTX;
+      if (c && typeof c === 'object' && (c.signal || c.log || c.emit)) AKTIF_CTX = c;
+      try { return await f.apply(this, args); } finally { AKTIF_CTX = onceki; }
+    };
+  };
   const asilLinks = e.links;
   e.links = async function (item, bolum, ctx) {
     const emit = ctx && typeof ctx.emit === 'function' ? ctx.emit : typeof host.emitLink === 'function' ? l => host.emitLink(l) : null;
@@ -41,5 +52,18 @@
     if (hata) throw hata;
     return sonuc;
   };
-  e.__api = 2;
+  // details: API 3 bölüm alanı "episode" (eski eklentiler episode_num yazar); ikisi de doldurulur.
+  const asilDetails2 = e.details;
+  e.details = async function () {
+    const d = await asilDetails2.apply(this, arguments);
+    if (d && Array.isArray(d.episodes)) {
+      for (const b of d.episodes) {
+        if (b.episode == null && b.episode_num != null) b.episode = b.episode_num;
+        if (b.episode_num == null && b.episode != null) b.episode_num = b.episode;
+      }
+    }
+    return d;
+  };
+  ctxSar('home', 0); ctxSar('search', 1); ctxSar('details', 1); ctxSar('links', 2); ctxSar('catalog', 3); ctxSar('suggest', 1);
+  e.__api = 3;
 })();

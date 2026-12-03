@@ -1,7 +1,7 @@
 {
   "id": "dizimom",
   "name": "DiziMom",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
   "author": "Eren",
   "language": "tr",
@@ -13,11 +13,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "kurtlar"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "7fb5fa0aae353950f2a6e17e918f806f16093a7604de433051af304904298d27"
 }

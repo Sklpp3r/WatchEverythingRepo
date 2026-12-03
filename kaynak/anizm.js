@@ -39,7 +39,7 @@ async function puffy(watch, ad) {
   } catch (_) {}
   if (!master && hash) master = kok + '/stream/' + hash + '/master.txt';
   if (!master) return [];
-  return [baglanti(master, ad, { referer: kok + '/', origin: kok })];
+  return [baglanti(master, ad, { referer: kok + '/', origin: kok, lang: 'tr-sub', type: 'hls' })];
 }
 
 /** /player/<vid> adresinin gittiği gömülü oynatıcıyı bulur. */

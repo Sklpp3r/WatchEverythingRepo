@@ -1,7 +1,7 @@
 {
   "id": "fullhdfilmizlesene",
   "name": "FullHDFilmizlesene",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "En yeni filmler Full HD",
   "author": "Eren",
   "language": "tr",
@@ -13,11 +13,16 @@
   "config": {
     "script": "main.js"
   },
-  "api": 2,
+  "apiVersion": 3,
   "streamLinks": true,
+  "posterShape": "poster",
+  "test": {
+    "search": "batman"
+  },
   "cache": {
     "home": 900,
     "search": 600,
     "details": 21600
-  }
+  },
+  "sha256": "5e6c5ee2e2249ec2ead474b13022b59eca800819ab0a588153f7d4a951c7ff62"
 }
