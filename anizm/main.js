@@ -1,4 +1,4 @@
-// Anizm — Vanta eklentisi (sürüm 1.1.2)
+// Anizm — Vanta eklentisi (sürüm 1.2.0)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/anizm.js üzerinde yapın.
 (() => {
 'use strict';
@@ -393,7 +393,8 @@ async function adresKesfi() {
 
 // ===== anizm.js =====
 // Anizm — anizm.net (Türkçe altyazılı anime). Site Cloudflare korumalı.
-// Oynatıcı: bölüm sayfasında /player/<vid> (varsayılan iframe) ve kaynak düğmeleri button[data-video][data-url].
+// Oynatıcı: bölüm sayfasında çevirmen düğmeleri [data-sources] → /bolum/<b>/cevirmen/<c> JSON (videos[]) → /player/<id>.
+// (Kaynak düğmeleri ve iframe JS ile çiziliyor; ham HTML'de yok.)
 // /player/<vid> → pl.puffytr.tr/watch/<hash> (Beta Player / Aincrad) ya da başka gömülü oynatıcı (ok.ru, filemoon, vidmoly…).
 // puffytr akışı: /stream/<hash>/master.txt (HLS; parçalar .xml/.json/.html uzantılı gizli TS).
 
@@ -528,86 +529,50 @@ globalThis.extension = {
       if (d.episodes.length) sayfa = tam(d.episodes[0].id);
     }
     const html = await metin(sayfa, { sakla: 600 });
-    // Kaynak düğmeleri. Site bazı düğmelerde data-video="0" gibi yer tutucular kullanıyor: geçerli kimlik
-    // 1'den başlayan sayıdır; yoksa öbür özniteliklere (data-id, data-player …) ve data-url'e bakılır.
-    const gecerli = v => /^[1-9]\d*$/.test(String(v || '').trim()) ? String(v).trim() : '';
-    const ADRES_OZN = ['data-url', 'data-src', 'data-embed', 'data-link', 'data-iframe', 'data-frame', 'data-player-url', 'href'];
-    const KIMLIK_OZN = ['data-video', 'data-id', 'data-player', 'data-player-id', 'data-vid', 'data-video-id', 'data-source'];
-    // Kaynak olmayan site düğmeleri (takip, izlendi, favori, beğeni, yorum, bildir …)
-    const YAN_ADRES = /\/(takip|izleme|izlendi|favori|begen|like|yorum|comment|bildir|report|liste|watchlist|puan|rate|abone)\b/i;
-    const dugmeOku = (attrs, ad) => {
-      const al = k => (attrs[k] == null ? '' : coz(String(attrs[k])).trim());
-      let url = '';
-      for (const k of ADRES_OZN) { const v = al(k); if (v && !/^(#|javascript:)/i.test(v) && !/\/video\/0(?:\D|$)/.test(v) && !YAN_ADRES.test(v)) { url = v; break; } }
-      let vid = '';
-      for (const k of KIMLIK_OZN) if ((vid = gecerli(al(k)))) break;
-      if (!vid) vid = (/\/(?:player|video)\/([1-9]\d*)/.exec(url) || [])[1] || '';
-      if (!vid && !url) return null;
-      return { vid: vid || 'u:' + url, url: url ? tam(url, sayfa) : '', ad };
-    };
-    const dugmeler = [];
-    for (const b of sec(html, '[data-video], [data-player], [data-embed]')) {
-      const d = dugmeOku(b.attrs || {}, coz(b.text).replace(/\s+/g, ' ').trim());
-      if (d) dugmeler.push(d);
-    }
-    for (const m of html.matchAll(/<(button|a|div|li|span)\b([^>]*\bdata-(?:video|player|embed)=[^>]*)>([\s\S]{0,200}?)<\/\1>/gi)) {
-      const attrs = {};
-      for (const x of m[2].matchAll(/([\w-]+)=["']([^"']*)["']/g)) attrs[x[1].toLowerCase()] = x[2];
-      const d = dugmeOku(attrs, coz(m[3].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim());
-      if (d) dugmeler.push(d);
-    }
-    for (const m of html.matchAll(/\/bolum\/\d+\/video\/([1-9]\d*)/g)) dugmeler.push({ vid: m[1], url: tam(m[0]), ad: '' });
-    const tekDugme = tekil(dugmeler, x => x.vid);
-    // Varsayılan oynatıcı: /player/<id> iframe'i, yoksa doğrudan gömülü oynatıcı (puffytr vb.) iframe'i.
-    let varsayilanUrl = '';
-    for (const f of sec(html, 'iframe')) {
-      const src = tam(ozn(f, 'src') || ozn(f, 'data-src'), sayfa);
-      if (/\/player\/[1-9]\d*/.test(src) || (/^https?:/.test(src) && !siteIci(src) && !/google|facebook|disqus|recaptcha|youtube|ads?\./i.test(src))) { varsayilanUrl = src; break; }
-    }
-    if (!varsayilanUrl) { const m = /["'](https?:\/\/[^"']*\/player\/[1-9]\d*|\/player\/[1-9]\d*)["']/.exec(html); if (m) varsayilanUrl = tam(m[1]); }
-    if (!varsayilanUrl) { const m = /["'](https?:\/\/[^"']*puffytr\.[a-z]+\/(?:watch|stream)\/[0-9a-f]{16,}[^"']*)["']/i.exec(html); if (m) varsayilanUrl = m[1]; }
-    const varsayilanVid = varsayilanUrl ? ((/\/player\/(\d+)/.exec(varsayilanUrl) || [])[1] || 'u:' + varsayilanUrl) : '';
-    if (!varsayilanVid && !tekDugme.length) {
-      const kisa = x => x.replace(/\s+/g, ' ').slice(0, 140);
-      const etiketler = tekil([...html.matchAll(/<[a-z]+\b[^>]*data-video=[^>]*>/gi)].map(m => kisa(m[0])), x => x).slice(0, 3);
-      const ipucu = tekil([...html.matchAll(/.{0,60}(?:\/video\/|\/player\/|videoId|video_id|fansub|\/api\/)[^'"<>\s]{0,60}.{0,30}/gi)]
-        .map(m => kisa(m[0])).filter(x => !/takip|izleme/.test(x)), x => x).slice(0, 4);
-      throw new Error(AD + ': sayfada oynatıcı bulunamadı (' + html.length + ' bayt, iframe:' + sec(html, 'iframe').length + ', data-video:' + (html.match(/data-video=/g) || []).length + ')' +
-        (etiketler.length ? ' | düğmeler: ' + etiketler.join(' ; ') : '') + (ipucu.length ? ' | ipuçları: ' + ipucu.join(' ; ') : ''));
-    }
-    const adi = vid => { const b = tekDugme.find(x => x.vid === vid && x.ad); return b ? AD + ' - ' + b.ad : AD; };
+    const XHR = { referer: sayfa, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/javascript, */*; q=0.01' } };
 
-    const gorulen = new Set();
-    const coz1 = (vid, playerUrl) => {
-      if (gorulen.has(vid)) return Promise.resolve([]);
-      gorulen.add(vid);
-      const b = tekDugme.find(x => x.vid === vid);
-      // Doğrudan gömülü oynatıcı adresi (site dışı) varsa yönlendirme beklemeden çöz.
-      const dogrudan = playerUrl && !siteIci(playerUrl) ? playerUrl : b && b.url && !siteIci(b.url) ? b.url : '';
-      if (dogrudan) return /puffytr\./i.test(dogrudan) ? puffy(dogrudan, adi(vid)) : genelCozucu(dogrudan, SITE + '/', adi(vid));
-      if (!playerUrl) playerUrl = b && /\/player\/[1-9]/.test(b.url) ? b.url : '';
-      const api = async e => {
-        // /player adresi açılmazsa sitenin kendi API'sinden iste: data-url → {"url": "…/player/<vid>"} ya da {"player": "<iframe …>"}
-        if (!b || !b.url || /\/player\//.test(b.url)) throw e || new Error(AD + ': kaynak adresi yok');
-        const t = await metin(b.url, { referer: sayfa, headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, text/javascript, */*; q=0.01' } });
-        const j = jsonDene(t.replace(/^\uFEFF/, ''));
-        let hedef = j && (j.url || j.src || j.link || j.embed || j.player || j.data) || t;
-        if (typeof hedef === 'object') hedef = hedef.url || hedef.src || '';
-        hedef = String(hedef || '');
-        const f = /<iframe[^>]+src=["']([^"']+)/i.exec(hedef);
-        if (f) hedef = f[1];
-        hedef = coz(hedef).replace(/\\\//g, '/').trim();
-        if (!/^(https?:)?\/\//.test(hedef) && !hedef.startsWith('/')) throw e || new Error(AD + ': kaynak API yanıtı okunamadı (' + b.url + ')');
-        hedef = tam(hedef);
-        if (/\/player\/\d+/.test(hedef) && siteIci(hedef)) return kaynakCoz(hedef, adi(vid), sayfa);
-        return /puffytr\./i.test(hedef) ? puffy(hedef, adi(vid)) : genelCozucu(hedef, SITE + '/', adi(vid));
-      };
-      if (!playerUrl) return api(null);
-      return kaynakCoz(playerUrl, adi(vid), sayfa).catch(api);
-    };
-    // 1) Varsayılan oynatıcı önce; 2) diğer kaynaklar onun ardından (ilk bağlantı beklemesin).
-    const ilkIs = varsayilanVid ? coz1(varsayilanVid, varsayilanUrl).catch(() => []) : Promise.resolve([]);
-    const digerleri = ilkIs.then(() => Promise.allSettled(tekDugme.map(b => coz1(b.vid, /^\d+$/.test(b.vid) ? SITE + '/player/' + b.vid : ''))));
+    // 1) Çevirmenler (fansub): ham HTML'de yalnız bunlar var → button.v3-translator-button[data-sources="…/bolum/<b>/cevirmen/<c>"]
+    const cevirmenler = [];
+    for (const b of sec(html, '[data-sources]')) cevirmenler.push({ url: tam(ozn(b, 'data-sources')), ad: coz(ozn(b, 'title') || b.text).replace(/\s+/g, ' ').replace(/^TR\s+/, '').trim() });
+    for (const m of html.matchAll(/data-sources=["']([^"']*\/cevirmen\/\d+[^"']*)["']/gi)) cevirmenler.push({ url: tam(coz(m[1])), ad: '' });
+    const ceviriler = tekil(cevirmenler.filter(c => c.url), c => c.url);
+
+    // 2) Her çevirmenin video listesi: {"videos":[{"id":1895940,"name":"Beta Player"}, …]}
+    const videolar = [];
+    const listeler = await Promise.allSettled(ceviriler.map(c => jsonAl(c.url, XHR).then(j => ({ c, j }))));
+    for (const r of listeler) {
+      if (r.status !== 'fulfilled' || !r.value.j || !Array.isArray(r.value.j.videos)) continue;
+      const { c, j } = r.value;
+      for (const v of j.videos) {
+        if (!v || !/^[1-9]\d*$/.test(String(v.id))) continue;
+        const kaynak = coz(String(v.name || '')).trim();
+        videolar.push({ vid: String(v.id), ad: AD + ' - ' + (ceviriler.length > 1 && c.ad ? c.ad + ' · ' : '') + (kaynak || v.id), apiUrl: c.url.replace(/\/cevirmen\/\d+.*$/, '/video/' + v.id) });
+      }
+    }
+    // Eski yapı (düğmeler ham HTML'de gelirse): [data-video] ve /player/<id> iframe'i
+    for (const b of sec(html, '[data-video]')) {
+      const vid = ozn(b, 'data-video');
+      if (/^[1-9]\d*$/.test(vid)) videolar.push({ vid, ad: AD + ' - ' + coz(b.text).replace(/\s+/g, ' ').trim(), apiUrl: tam(ozn(b, 'data-url')) });
+    }
+    const ifr = (/["'](?:https?:\/\/[^"']*)?\/player\/([1-9]\d*)["']/.exec(html) || [])[1];
+    if (ifr) videolar.unshift({ vid: ifr, ad: AD, apiUrl: '' });
+    const tekVideo = tekil(videolar, x => x.vid);
+    if (!tekVideo.length) {
+      const neden = ceviriler.length ? ceviriler.length + ' çevirmen bulundu ama video listesi alınamadı (' + (listeler.find(r => r.status === 'rejected') || { reason: { message: 'boş liste' } }).reason.message + ')' : 'çevirmen düğmesi (data-sources) yok';
+      throw new Error(AD + ': sayfada oynatıcı bulunamadı — ' + neden + ' (' + html.length + ' bayt)');
+    }
+
+    // 3) /player/<id> → puffytr (Beta Player / Aincrad) ya da dış oynatıcı. Açılmazsa /bolum/<b>/video/<id> JSON'undaki url.
+    const coz1 = v => kaynakCoz(SITE + '/player/' + v.vid, v.ad, sayfa).catch(async e => {
+      if (!v.apiUrl) throw e;
+      const j = await jsonAl(v.apiUrl, XHR);
+      if (!j || !j.url) throw e;
+      return kaynakCoz(tam(j.url), v.ad, sayfa);
+    });
+    // İlk kaynak (genelde Beta Player) önce; diğerleri onun ardından (ilk bağlantı beklemesin).
+    const [ilk, ...kalan] = tekVideo;
+    const ilkIs = coz1(ilk).catch(() => []);
+    const digerleri = ilkIs.then(() => Promise.allSettled(kalan.map(coz1)));
     const ilkSonuc = await ilkIs;
     if (!YAYIN && ilkSonuc.length) {
       const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
