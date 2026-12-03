@@ -1,4 +1,4 @@
-// Anizm — Vanta eklentisi (sürüm 1.1.1)
+// Anizm — Vanta eklentisi (sürüm 1.1.2)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/anizm.js üzerinde yapın.
 (() => {
 'use strict';
@@ -533,10 +533,12 @@ globalThis.extension = {
     const gecerli = v => /^[1-9]\d*$/.test(String(v || '').trim()) ? String(v).trim() : '';
     const ADRES_OZN = ['data-url', 'data-src', 'data-embed', 'data-link', 'data-iframe', 'data-frame', 'data-player-url', 'href'];
     const KIMLIK_OZN = ['data-video', 'data-id', 'data-player', 'data-player-id', 'data-vid', 'data-video-id', 'data-source'];
+    // Kaynak olmayan site düğmeleri (takip, izlendi, favori, beğeni, yorum, bildir …)
+    const YAN_ADRES = /\/(takip|izleme|izlendi|favori|begen|like|yorum|comment|bildir|report|liste|watchlist|puan|rate|abone)\b/i;
     const dugmeOku = (attrs, ad) => {
       const al = k => (attrs[k] == null ? '' : coz(String(attrs[k])).trim());
       let url = '';
-      for (const k of ADRES_OZN) { const v = al(k); if (v && !/^(#|javascript:)/i.test(v) && !/\/video\/0\/?$/.test(v)) { url = v; break; } }
+      for (const k of ADRES_OZN) { const v = al(k); if (v && !/^(#|javascript:)/i.test(v) && !/\/video\/0(?:\D|$)/.test(v) && !YAN_ADRES.test(v)) { url = v; break; } }
       let vid = '';
       for (const k of KIMLIK_OZN) if ((vid = gecerli(al(k)))) break;
       if (!vid) vid = (/\/(?:player|video)\/([1-9]\d*)/.exec(url) || [])[1] || '';
@@ -544,11 +546,11 @@ globalThis.extension = {
       return { vid: vid || 'u:' + url, url: url ? tam(url, sayfa) : '', ad };
     };
     const dugmeler = [];
-    for (const b of sec(html, '[data-video], [data-player], [data-embed], button[data-url], a[data-url], li[data-url]')) {
+    for (const b of sec(html, '[data-video], [data-player], [data-embed]')) {
       const d = dugmeOku(b.attrs || {}, coz(b.text).replace(/\s+/g, ' ').trim());
       if (d) dugmeler.push(d);
     }
-    for (const m of html.matchAll(/<(button|a|div|li|span)\b([^>]*\bdata-(?:video|player|embed|url)=[^>]*)>([\s\S]{0,200}?)<\/\1>/gi)) {
+    for (const m of html.matchAll(/<(button|a|div|li|span)\b([^>]*\bdata-(?:video|player|embed)=[^>]*)>([\s\S]{0,200}?)<\/\1>/gi)) {
       const attrs = {};
       for (const x of m[2].matchAll(/([\w-]+)=["']([^"']*)["']/g)) attrs[x[1].toLowerCase()] = x[2];
       const d = dugmeOku(attrs, coz(m[3].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim());
@@ -566,8 +568,12 @@ globalThis.extension = {
     if (!varsayilanUrl) { const m = /["'](https?:\/\/[^"']*puffytr\.[a-z]+\/(?:watch|stream)\/[0-9a-f]{16,}[^"']*)["']/i.exec(html); if (m) varsayilanUrl = m[1]; }
     const varsayilanVid = varsayilanUrl ? ((/\/player\/(\d+)/.exec(varsayilanUrl) || [])[1] || 'u:' + varsayilanUrl) : '';
     if (!varsayilanVid && !tekDugme.length) {
-      const ornek = (/<[^>]*data-video=[^>]*>/i.exec(html) || [''])[0].slice(0, 160);
-      throw new Error(AD + ': sayfada oynatıcı bulunamadı (' + html.length + ' bayt, iframe:' + sec(html, 'iframe').length + ', data-video:' + (html.match(/data-video=/g) || []).length + ', /player/:' + (html.match(/\/player\//g) || []).length + (ornek ? ', örnek: ' + ornek : '') + ')');
+      const kisa = x => x.replace(/\s+/g, ' ').slice(0, 140);
+      const etiketler = tekil([...html.matchAll(/<[a-z]+\b[^>]*data-video=[^>]*>/gi)].map(m => kisa(m[0])), x => x).slice(0, 3);
+      const ipucu = tekil([...html.matchAll(/.{0,60}(?:\/video\/|\/player\/|videoId|video_id|fansub|\/api\/)[^'"<>\s]{0,60}.{0,30}/gi)]
+        .map(m => kisa(m[0])).filter(x => !/takip|izleme/.test(x)), x => x).slice(0, 4);
+      throw new Error(AD + ': sayfada oynatıcı bulunamadı (' + html.length + ' bayt, iframe:' + sec(html, 'iframe').length + ', data-video:' + (html.match(/data-video=/g) || []).length + ')' +
+        (etiketler.length ? ' | düğmeler: ' + etiketler.join(' ; ') : '') + (ipucu.length ? ' | ipuçları: ' + ipucu.join(' ; ') : ''));
     }
     const adi = vid => { const b = tekDugme.find(x => x.vid === vid && x.ad); return b ? AD + ' - ' + b.ad : AD; };
 
