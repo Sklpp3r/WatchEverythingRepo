@@ -1,7 +1,7 @@
 {
   "id": "fullhdfilmizlesene",
   "name": "FullHDFilmizlesene",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "En yeni filmler Full HD",
   "author": "Eren",
   "language": "tr",
@@ -24,5 +24,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "5e6c5ee2e2249ec2ead474b13022b59eca800819ab0a588153f7d4a951c7ff62"
+  "sha256": "de61f95b258a77ee738de98fa74757a7b8953aec08aee3db3a103cb6cab80bee"
 }

@@ -1,7 +1,7 @@
 {
   "id": "dizigom",
   "name": "DiziGom",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Yabancı diziler Türkçe altyazılı, Full HD",
   "author": "Eren",
   "language": "tr",
@@ -25,5 +25,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "8e82d89ef7f15a52363f1ff60a0761c0dfc53d2408febdffeadb4f848c6948be"
+  "sha256": "587624fd23d8f2172ca715bd8a586cf2827e3c3063ff560d9d265ecefe6340e7"
 }

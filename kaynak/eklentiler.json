@@ -5,75 +5,75 @@
   "domainsUrl": "https://raw.githubusercontent.com/Sklpp3r/WatchEverythingRepo/main/alanlar.json",
   "plugins": [
     {
-      "id": "anizm", "name": "Anizm", "version": "1.2.1", "testArama": "one piece",
+      "id": "anizm", "name": "Anizm", "version": "1.2.2", "testArama": "one piece",
       "baseUrl": "https://anizm.net",
       "supportedTypes": ["anime"],
       "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler"
     },
     {
-      "id": "animecix", "name": "AnimeciX", "version": "1.1.0", "testArama": "one piece",
+      "id": "animecix", "name": "AnimeciX", "version": "1.1.1", "testArama": "one piece",
       "baseUrl": "https://animecix.tv",
       "supportedTypes": ["anime", "movie"],
       "description": "Türkçe altyazılı anime dizileri ve filmleri"
     },
     {
-      "id": "dizibal", "name": "DiziBal", "version": "1.1.0", "testArama": "game",
+      "id": "dizibal", "name": "DiziBal", "version": "1.1.1", "testArama": "game",
       "baseUrl": "https://dizibal.org",
       "supportedTypes": ["series", "movie", "anime"],
       "libs": ["pilavyer"],
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizibol", "name": "DiziBol", "version": "1.1.0", "testArama": "game", "source": "dizibal",
+      "id": "dizibol", "name": "DiziBol", "version": "1.1.1", "testArama": "game", "source": "dizibal",
       "baseUrl": "https://dizibol.org",
       "supportedTypes": ["series", "movie", "anime"],
       "libs": ["pilavyer"],
       "description": "Yabancı dizi, film ve anime arşivi"
     },
     {
-      "id": "dizipal", "name": "DiziPal", "version": "2.3.0", "testArama": "mobland",
+      "id": "dizipal", "name": "DiziPal", "version": "2.3.1", "testArama": "mobland",
       "baseUrl": "https://dizipal1600.com",
       "kesif": { "giris": ["https://t.ly/dizipalgiris"] },
       "supportedTypes": ["series", "movie", "anime"],
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı"
     },
     {
-      "id": "dizigom", "name": "DiziGom", "version": "1.1.0", "testArama": "game",
+      "id": "dizigom", "name": "DiziGom", "version": "1.1.1", "testArama": "game",
       "baseUrl": "https://dizigom2.biz",
       "supportedTypes": ["series", "movie"],
       "libs": ["pilavyer"],
       "description": "Yabancı diziler Türkçe altyazılı, Full HD"
     },
     {
-      "id": "dizimom", "name": "DiziMom", "version": "1.1.0", "testArama": "kurtlar",
+      "id": "dizimom", "name": "DiziMom", "version": "1.1.1", "testArama": "kurtlar",
       "baseUrl": "https://www.dizidad.com",
       "supportedTypes": ["series"],
       "libs": ["md5", "cryptojs"],
       "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar"
     },
     {
-      "id": "dizilla", "name": "Dizilla", "version": "1.1.0", "testArama": "game",
+      "id": "dizilla", "name": "Dizilla", "version": "1.1.1", "testArama": "game",
       "baseUrl": "https://dizilla.la",
       "supportedTypes": ["series"],
       "libs": ["contentx"],
       "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p"
     },
     {
-      "id": "fullhdfilmizlesene", "name": "FullHDFilmizlesene", "version": "1.1.0", "testArama": "batman",
+      "id": "fullhdfilmizlesene", "name": "FullHDFilmizlesene", "version": "1.1.1", "testArama": "batman",
       "baseUrl": "https://www.fullhdfilmizlesene.now",
       "supportedTypes": ["movie"],
       "libs": ["paket"],
       "description": "En yeni filmler Full HD"
     },
     {
-      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.5.0", "testArama": "batman",
+      "id": "hdfilmcehennemi", "name": "HDFilmCehennemi", "version": "1.5.1", "testArama": "batman",
       "baseUrl": "https://www.hdfilmcehennemi.nl",
       "supportedTypes": ["movie", "series"],
       "libs": ["paket"],
       "description": "HD film ve dizi arşivi"
     },
     {
-      "id": "sezonlukdizi", "name": "SezonlukDizi", "version": "1.1.0", "testArama": "game",
+      "id": "sezonlukdizi", "name": "SezonlukDizi", "version": "1.1.1", "testArama": "game",
       "baseUrl": "https://sezonlukdizi.cc",
       "supportedTypes": ["series"],
       "libs": ["paket", "aes"],

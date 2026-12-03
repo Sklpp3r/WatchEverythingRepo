@@ -1,4 +1,4 @@
-// DiziGom — Vanta eklentisi (sürüm 1.1.0)
+// DiziGom — Vanta eklentisi (sürüm 1.1.1)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizigom.js üzerinde yapın.
 (() => {
 'use strict';
@@ -91,6 +91,35 @@ async function istekGonder(a, saklaMs) {
 // links() sırasında bulunan her bağlantı, uygulama destekliyorsa hemen gönderilir (akışlı sonuç).
 let YAYIN = null;
 
+const iptalMi = e => {
+  if (AKTIF_CTX && AKTIF_CTX.signal && AKTIF_CTX.signal.aborted) return true;
+  const m = String((e && (e.name + ' ' + e.message)) || e || '');
+  return /abort|cancel|iptal|timed? ?out|timeout|zaman a[şs][ıi]m/i.test(m);
+};
+// Önceki hatalı bir keşif uygulamaya yanlış adres bildirmiş olabilir. Şu anki adres derlemedeki varsayılan
+// değilse ve istek başarısızsa aynı yolu varsayılan adreste dene; çalışırsa ona dön (uygulamaya da bildir).
+// Adres başına bir kez denenir.
+const GERI_DENENEN = new Set();
+async function varsayilanaDon(hedef, o) {
+  const vars = typeof VARSAYILAN_TABAN === 'string' ? VARSAYILAN_TABAN.replace(/\/+$/, '') : '';
+  if (!vars || o.__geri) return null;
+  let simdi, v;
+  try { simdi = new URL(hedef).origin; v = new URL(vars).origin; } catch (_) { return null; }
+  if (simdi === v || simdi !== new URL(SITE).origin || GERI_DENENEN.has(simdi)) return null;
+  GERI_DENENEN.add(simdi);
+  try {
+    const x = new URL(hedef);
+    const r = await istek(v + x.pathname + x.search, Object.assign({}, o, { __geri: true, __kesif: true }));
+    if (r && r.status < 400) {
+      kayit('[' + AD + '] ' + simdi + ' yanlış adres; varsayılana dönüldü: ' + v);
+      SITE = v;
+      try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(v); } catch (_) {}
+      return r;
+    }
+  } catch (_) {}
+  return null;
+}
+
 /** host.request sarmalayıcı: Referer, form gövdesi, alan adı takibi, Cloudflare uyarısı. */
 async function istek(url, o) {
   o = o || {};
@@ -106,12 +135,22 @@ async function istek(url, o) {
   try {
     r = await istekGonder({ url: hedef, method: o.method || (o.form ? 'POST' : 'GET'), headers, body, followRedirects: o.followRedirects !== false }, (o.sakla || 0) * 1000);
   } catch (e) {
+    // Kullanıcı ekrandan çıktı / çağrı iptal edildi ya da zaman aşımı: site kapanmış sayılmaz.
+    if (iptalMi(e)) throw e;
+    // Uygulamanın verdiği adres yanlışsa (ör. önceki hatalı keşif) derlemedeki varsayılana dön.
+    const geri = await varsayilanaDon(hedef, o);
+    if (geri) return geri;
     // Sitenin kendisine ulaşılamıyorsa (alan adı kapandı / DNS yok) yeni adresi ara ve bir kez tekrar dene.
-    if (!o.__kesif && siteIci(hedef) && await alanKesfet() && kokDegistir(hedef) !== hedef) return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
+    if (!o.__kesif && siteIci(hedef) && await alanKesfet(hedef) && kokDegistir(hedef) !== hedef) return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
     throw e;
   }
   // Cloudflare "kaynak sunucu kapalı" kodları: site taşınmış olabilir.
-  if (!o.__kesif && siteIci(hedef) && [502, 504, 520, 521, 522, 523, 525, 526, 530].includes(r.status) && await alanKesfet() && kokDegistir(hedef) !== hedef) {
+  // Site içi sayfa 404/410 ya da sunucu kapalı ve şu anki adres varsayılan değilse: varsayılan adreste dene.
+  if (siteIci(hedef) && [404, 410, 502, 504, 520, 521, 522, 523, 525, 526, 530].includes(r.status)) {
+    const geri = await varsayilanaDon(hedef, o);
+    if (geri) return geri;
+  }
+  if (!o.__kesif && siteIci(hedef) && [502, 504, 520, 521, 522, 523, 525, 526, 530].includes(r.status) && await alanKesfet(hedef) && kokDegistir(hedef) !== hedef) {
     return istek(kokDegistir(hedef), Object.assign({}, o, { __kesif: true }));
   }
   // Alan adı değişikliğini yakala: aynı yol başka alan adına yönlendiyse yeni adresi kullan.
@@ -315,11 +354,17 @@ function dengeliJson(text, start) {
 const UZANTILAR = ['com', 'net', 'org', 'tv', 'co', 'to', 'nl', 'biz', 'pro', 'life', 'cc', 'la', 'one', 'xyz', 'site', 'live', 'info', 'me', 'now', 'top'];
 const PARK = /domain (?:is )?for sale|alan ad[ıi] sat[ıi]l[ıi]k|parkingcrew|sedoparking|bodis\.com|afternic|hugedomains|dan\.com\/buy|domain parking|this domain may be for sale/i;
 let kesifSozu = null;
-const alanKesfet = () => (kesifSozu = kesifSozu || adresKesfi().catch(() => false));
+// hedef: başarısız olan istek adresi; aday alan adı bu yolu da sunmalı (aynı adlı başka siteler elensin).
+const alanKesfet = hedef => (kesifSozu = kesifSozu || adresKesfi(hedef).catch(() => false).then(v => { if (!v) setTimeout(() => { kesifSozu = null; }, 60000); return v; }));
 const kokDegistir = u => { try { const x = new URL(tam(u)); return SITE + x.pathname + x.search; } catch (_) { return u; } };
 
-async function adayDogrula(origin) {
+async function adayDogrula(origin, ornekYol) {
   try {
+    // Başarısız sayfanın yolu adayda da açılmalı (aynı adı taşıyan başka bir site değil, gerçekten taşınmış site olsun).
+    if (ornekYol && ornekYol !== '/') {
+      const y = await host.request({ url: origin + ornekYol, method: 'GET', headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' }, followRedirects: true });
+      if (y.status === 404 || y.status === 410 || (y.status >= 400 && !/Just a moment|cf-chl|challenge-platform|cf_chl_opt/i.test(y.body || ''))) return '';
+    }
     const r = await host.request({ url: origin + '/', method: 'GET', headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' }, followRedirects: true });
     let son = origin;
     try { son = new URL(r.url || origin).origin; } catch (_) {}
@@ -338,9 +383,13 @@ async function canliMi(origin) {
   } catch (_) { return false; }
 }
 
-async function adresKesfi() {
+async function adresKesfi(hedef) {
   const k = (typeof ALAN_KESIF === 'object' && ALAN_KESIF) || {};
   const simdi = new URL(SITE);
+  // Asıl adres hâlâ açıksa (tek bir istek düşmüş olabilir) yeni adres arama.
+  if (await canliMi(SITE)) { kayit('[' + AD + '] ' + SITE + ' açık; alan adı keşfi yapılmadı'); return false; }
+  let ornekYol = '';
+  try { if (hedef) { const x = new URL(hedef); ornekYol = x.pathname + x.search; } } catch (_) {}
   const anahtar = siteAnahtari(SITE);
   const numarali = h => h.replace(/\d+(?=\.[^.]+$)/, '');
   const adaylar = [];
@@ -380,7 +429,7 @@ async function adresKesfi() {
   for (const u of k.uzantilar || UZANTILAR) adaylar.push(simdi.protocol + '//' + govde + '.' + u);
   const liste = tekil(adaylar.map(u => u.replace(/\/+$/, '')), x => x).filter(u => u !== SITE).slice(0, 40);
   for (let i = 0; i < liste.length; i += 6) {
-    const bulunan = (await Promise.all(liste.slice(i, i + 6).map(adayDogrula))).find(Boolean);
+    const bulunan = (await Promise.all(liste.slice(i, i + 6).map(u => adayDogrula(u, ornekYol)))).find(Boolean);
     if (bulunan) {
       kayit('[' + AD + '] site yeni adreste bulundu: ' + bulunan + ' (eski: ' + SITE + ')');
       adresDegisti(bulunan);
@@ -557,7 +606,7 @@ globalThis.extension = {
     let sonuc, hata;
     try { sonuc = await asilHome.apply(this, arguments); } catch (x) { hata = x; }
     const bos = !hata && (!sonuc || !sonuc.length);
-    if ((bos || (hata && !(hata instanceof CloudflareHatasi))) && await alanKesfet()) return asilHome.apply(this, arguments);
+    if ((bos || (hata && !(hata instanceof CloudflareHatasi) && !iptalMi(hata))) && await alanKesfet()) return asilHome.apply(this, arguments);
     if (hata) throw hata;
     return sonuc;
   };

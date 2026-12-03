@@ -1,7 +1,7 @@
 {
   "id": "dizibol",
   "name": "DiziBol",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Yabancı dizi, film ve anime arşivi",
   "author": "Eren",
   "language": "tr",
@@ -26,5 +26,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "18bc39071fb16147fe39e172b987cb959db4cd74d156e14f9fd214657d7823ba"
+  "sha256": "edaaec57e5961f034528eda7ee65172d5b56736b31a5ad50ccb3f981de2e0cdf"
 }

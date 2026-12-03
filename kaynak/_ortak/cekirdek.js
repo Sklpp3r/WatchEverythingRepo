@@ -48,7 +48,7 @@
     let sonuc, hata;
     try { sonuc = await asilHome.apply(this, arguments); } catch (x) { hata = x; }
     const bos = !hata && (!sonuc || !sonuc.length);
-    if ((bos || (hata && !(hata instanceof CloudflareHatasi))) && await alanKesfet()) return asilHome.apply(this, arguments);
+    if ((bos || (hata && !(hata instanceof CloudflareHatasi) && !iptalMi(hata))) && await alanKesfet()) return asilHome.apply(this, arguments);
     if (hata) throw hata;
     return sonuc;
   };
