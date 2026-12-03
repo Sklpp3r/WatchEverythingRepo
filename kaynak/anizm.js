@@ -175,7 +175,7 @@ globalThis.extension = {
       if (!j || !j.url) throw e;
       return kaynakCoz(tam(j.url), v.ad, sayfa);
     });
-    // İlk kaynak (genelde Beta Player) önce; diğerleri onun ardından (ilk bağlantı beklemesin).
+    // Ilk kaynak (genelde Beta Player) once; diğerleri onun ardından (ilk bağlantı beklemesin).
     const [ilk, ...kalan] = tekVideo;
     const ilkIs = coz1(ilk).catch(() => []);
     const digerleri = ilkIs.then(() => Promise.allSettled(kalan.map(coz1)));
