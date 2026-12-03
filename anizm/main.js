@@ -1,4 +1,4 @@
-// Anizm — Vanta eklentisi (sürüm 1.2.4)
+// Anizm — Vanta eklentisi (sürüm 1.2.5)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/anizm.js üzerinde yapın.
 (() => {
 'use strict';
@@ -474,7 +474,7 @@ const kartlar = (html, secici) => tekil(sec(html, secici).map(kart).filter(Boole
 
 // ---- Oynatıcılar ----------------------------------------------------------------------------------
 async function puffy(watch, ad) {
-  const kok = new URL(watch).origin;
+  const kok = new URL(watch).origin.replace(/^(https?:\/\/)st\./, '$1pl.');
   const hash = (/\/(?:watch|stream)\/([0-9a-f]{16,})/i.exec(watch) || [])[1];
   let master = hash ? kok + '/stream/' + hash + '/master.txt' : '';
   // Hash adresten okunamazsa oynatıcı sayfasından bul (ek istek).
@@ -510,9 +510,30 @@ async function oynaticiHedefi(playerUrl, referer) {
   return hedef ? tam(hedef, playerUrl) : '';
 }
 
+// Cloudflare yüzünden anizm.net istekleri uygulamanın tarayıcısından gider; orada /player/<id>'nin başka siteye
+// (puffytr, ok.ru …) yönlendirmesi CORS'a takılır ("Failed to fetch"). Bir kez olunca /player'lar doğrudan
+// host.sniff ile (sayfa gizli tarayıcıda gerçekten açılır) çözülür.
+let YONLENDIRME_OKUNMUYOR = false;
+const SNIFF_DESENI = 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|\\.m3u8|\\.mpd|\\.mp4|ok\\.ru/videoembed|vidmoly\\.[a-z]+/|filemoon|byse|voe\\.|uqload|abyss|short\\.icu|streamtape|dood|vids\\.st/e/|upbolt|streamcash|drive\\.google';
+async function sniffHedef(playerUrl, referer) {
+  if (typeof host.sniff !== 'function') return null;
+  try { const s = await host.sniff(playerUrl, { pattern: SNIFF_DESENI, referer, timeoutMs: 15000 }); return s && s.url ? s : null; } catch (_) { return null; }
+}
 async function kaynakCoz(playerUrl, ad, referer) {
-  const hedef = await oynaticiHedefi(playerUrl, referer);
-  if (!hedef) throw new Error(AD + ': oynatıcı adresi alınamadı (' + playerUrl + ')');
+  let hedef = '';
+  if (!YONLENDIRME_OKUNMUYOR) {
+    hedef = await oynaticiHedefi(playerUrl, referer).catch(() => '');
+    if (!hedef) { YONLENDIRME_OKUNMUYOR = true; kayit('[' + AD + '] /player yönlendirmesi okunamadı; sniff ile çözülüyor'); }
+  }
+  if (!hedef) {
+    const s = await sniffHedef(playerUrl, referer);
+    if (!s) throw new Error(AD + ': oynatıcı adresi alınamadı (' + playerUrl + ')');
+    if (!/puffytr\./i.test(s.url) && /\.(m3u8|mpd|mp4)(\?|$)/i.test(s.url)) {
+      const h = s.headers || {};
+      return [baglanti(s.url, ad, { headers: h, referer: h.Referer || h.referer || referer })];
+    }
+    hedef = s.url;
+  }
   if (/puffytr\./i.test(hedef)) return puffy(hedef, ad);
   return genelCozucu(hedef, SITE + '/', ad);
 }
@@ -620,17 +641,20 @@ globalThis.extension = {
     }
 
     // 3) /player/<id> → puffytr (Beta Player / Aincrad) ya da dış oynatıcı. Açılmazsa /bolum/<b>/video/<id> JSON'undaki url.
-    const coz1 = v => kaynakCoz(SITE + '/player/' + v.vid, v.ad, sayfa).catch(async e => {
-      if (!v.apiUrl) throw e;
-      const j = await jsonAl(v.apiUrl, XHR);
-      if (!j || !j.url) throw e;
-      return kaynakCoz(tam(j.url), v.ad, sayfa);
-    });
+    const coz1 = v => kaynakCoz(SITE + '/player/' + v.vid, v.ad, sayfa);
+    // Aynı anda en fazla 4 kaynak (sniff ağır)
+    const sirali = async (liste, n, f) => {
+      const out = []; let i = 0;
+      await Promise.all(Array.from({ length: Math.min(n, liste.length) }, async () => {
+        while (i < liste.length) { const j = i++; try { out[j] = { status: 'fulfilled', value: await f(liste[j]) }; } catch (e) { out[j] = { status: 'rejected', reason: e }; } }
+      }));
+      return out;
+    };
     // Ilk kaynak (genelde Beta Player) once; diğerleri onun ardından (ilk bağlantı beklemesin).
     const sinirli = (p, sn, ad) => Promise.race([p, new Promise((_, red) => setTimeout(() => red(new Error(ad + ': ' + sn + ' sn içinde çözülemedi')), sn * 1000))]);
     const [ilk, ...kalan] = tekVideo;
     const ilkIs = sinirli(coz1(ilk), 25, ilk.ad).catch(e => { kayit('[' + AD + '] ' + e.message); return []; });
-    const digerleri = ilkIs.then(() => Promise.allSettled(kalan.map(v => sinirli(coz1(v), 20, v.ad))));
+    const digerleri = ilkIs.then(() => sirali(kalan, 4, v => sinirli(coz1(v), 18, v.ad)));
     const ilkSonuc = await ilkIs;
     if (!YAYIN && ilkSonuc.length) {
       const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
