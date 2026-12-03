@@ -1,4 +1,4 @@
-// DiziMom — Vanta eklentisi (sürüm 1.1.1)
+// DiziMom — Vanta eklentisi (sürüm 1.1.2)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/dizimom.js üzerinde yapın.
 (() => {
 'use strict';
@@ -107,16 +107,19 @@ async function varsayilanaDon(hedef, o) {
   try { simdi = new URL(hedef).origin; v = new URL(vars).origin; } catch (_) { return null; }
   if (simdi === v || simdi !== new URL(SITE).origin || GERI_DENENEN.has(simdi)) return null;
   GERI_DENENEN.add(simdi);
+  // Uygulama kayıtlı adrese göre istekleri kendisi yönlendirebiliyor: önce doğru adresi bildir, sonra dene.
+  try { if (typeof host.reportBaseUrl === 'function') await host.reportBaseUrl(v); } catch (_) {}
   try {
     const x = new URL(hedef);
     const r = await istek(v + x.pathname + x.search, Object.assign({}, o, { __geri: true, __kesif: true }));
     if (r && r.status < 400) {
       kayit('[' + AD + '] ' + simdi + ' yanlış adres; varsayılana dönüldü: ' + v);
       SITE = v;
-      try { if (typeof host.reportBaseUrl === 'function') host.reportBaseUrl(v); } catch (_) {}
       return r;
     }
   } catch (_) {}
+  // Varsayılan da açılmadıysa eski adresi geri bildir (uygulamadaki kayıt bozulmasın).
+  try { if (typeof host.reportBaseUrl === 'function') await host.reportBaseUrl(simdi); } catch (_) {}
   return null;
 }
 

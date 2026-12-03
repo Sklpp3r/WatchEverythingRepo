@@ -1,7 +1,7 @@
 {
   "id": "sezonlukdizi",
   "name": "SezonlukDizi",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Güncel ve eski diziler, dublaj ve altyazılı",
   "author": "Eren",
   "language": "tr",
@@ -24,5 +24,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "e37a87744ed5f6c972a66a0d75f67aff07522be4f584c3a52d5f7704f4cd488f"
+  "sha256": "3a6acd87fd4c7a75b23c0aadf4a1280efe0f20f7da7da11a3dd1b72b97a7bed1"
 }

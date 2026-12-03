@@ -1,7 +1,7 @@
 {
   "id": "dizibal",
   "name": "DiziBal",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Yabancı dizi, film ve anime arşivi",
   "author": "Eren",
   "language": "tr",
@@ -26,5 +26,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "5e420b72eb5bf379bab9daf869611288b37a31da4b04fcf56442577b6d96637c"
+  "sha256": "124c23f355cf67fab1e08e9831258b25f9c007adfb801695dabe7a9aa3ab50ed"
 }

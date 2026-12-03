@@ -1,7 +1,7 @@
 {
   "id": "dizipal",
   "name": "DiziPal",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
   "author": "Eren",
   "language": "tr",
@@ -26,5 +26,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "8a193cd96ca55fc95061e93b60ec0996ff66a0f247af24ac9e961cad2f83b120"
+  "sha256": "c3af5339099f8fcea2ab975e4f16ed2c3942677045a04c87e47758a334bb6eac"
 }

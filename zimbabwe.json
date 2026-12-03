@@ -5,7 +5,7 @@
     {
       "id": "anizm",
       "name": "Anizm",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler",
       "author": "Eren",
       "language": "tr",
@@ -28,12 +28,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "11cace8954d2464b882771a2fd6f1580dca63248aadba9992662a2c702707076"
+      "sha256": "ad9e1cf4739f0d132acc8cae953335ff78216bae0e6587243f577d577c0568e6"
     },
     {
       "id": "animecix",
       "name": "AnimeciX",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Türkçe altyazılı anime dizileri ve filmleri",
       "author": "Eren",
       "language": "tr",
@@ -57,12 +57,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "285255c90cc339739ec730b45932a9a2143342c77bd3069aa6f363377103ab93"
+      "sha256": "585d10ca5d2d50e513e6cbfd5f9b59906f3dd4c62cb752fc9eee86cbfd76a930"
     },
     {
       "id": "dizibal",
       "name": "DiziBal",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Yabancı dizi, film ve anime arşivi",
       "author": "Eren",
       "language": "tr",
@@ -87,12 +87,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "5e420b72eb5bf379bab9daf869611288b37a31da4b04fcf56442577b6d96637c"
+      "sha256": "124c23f355cf67fab1e08e9831258b25f9c007adfb801695dabe7a9aa3ab50ed"
     },
     {
       "id": "dizibol",
       "name": "DiziBol",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Yabancı dizi, film ve anime arşivi",
       "author": "Eren",
       "language": "tr",
@@ -117,12 +117,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "edaaec57e5961f034528eda7ee65172d5b56736b31a5ad50ccb3f981de2e0cdf"
+      "sha256": "6fa618287e4ec61311596567289c55ec0036e50845af4af67d87bc05be284bd4"
     },
     {
       "id": "dizipal",
       "name": "DiziPal",
-      "version": "2.3.1",
+      "version": "2.3.2",
       "description": "Yabancı dizi, film ve anime; Türkçe dublaj ve altyazılı",
       "author": "Eren",
       "language": "tr",
@@ -147,12 +147,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "8a193cd96ca55fc95061e93b60ec0996ff66a0f247af24ac9e961cad2f83b120"
+      "sha256": "c3af5339099f8fcea2ab975e4f16ed2c3942677045a04c87e47758a334bb6eac"
     },
     {
       "id": "dizigom",
       "name": "DiziGom",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Yabancı diziler Türkçe altyazılı, Full HD",
       "author": "Eren",
       "language": "tr",
@@ -176,12 +176,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "587624fd23d8f2172ca715bd8a586cf2827e3c3063ff560d9d265ecefe6340e7"
+      "sha256": "3c498a31e87189bb178f5d33b3a050d00336828c8d88d52514149645b4a92a83"
     },
     {
       "id": "dizimom",
       "name": "DiziMom",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Yerli ve yabancı dizi arşivi, tüm sezonlar",
       "author": "Eren",
       "language": "tr",
@@ -204,12 +204,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "689ad64d9474d41914f35ae660c8b32c680c8640055aa3c0b52ed6dd1fe10994"
+      "sha256": "ac77ec6fb1b642e52a421ca81394f0d2d1a9e6ca542bf0aa04f77902254d072c"
     },
     {
       "id": "dizilla",
       "name": "Dizilla",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
       "author": "Eren",
       "language": "tr",
@@ -232,12 +232,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "83594a072193842b0cfc841520ae860bf46a396ae0e46dc651ba4e10e4ae15e6"
+      "sha256": "2f803d9ed67a75e182d346a4eb730729da3653a8bffc12b4f3c68868ee5f32bf"
     },
     {
       "id": "fullhdfilmizlesene",
       "name": "FullHDFilmizlesene",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "En yeni filmler Full HD",
       "author": "Eren",
       "language": "tr",
@@ -260,12 +260,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "de61f95b258a77ee738de98fa74757a7b8953aec08aee3db3a103cb6cab80bee"
+      "sha256": "b648bf6d78e9cc2ca6640f085e985c0e48187079d608316ef9fa2c12641a8bde"
     },
     {
       "id": "hdfilmcehennemi",
       "name": "HDFilmCehennemi",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "description": "HD film ve dizi arşivi",
       "author": "Eren",
       "language": "tr",
@@ -289,12 +289,12 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "a1b4f34ebbab826e446c34a396a6b68b71c4afdbd358fe9330941f94243c6148"
+      "sha256": "996011e7824620f82cc5a11f9f47cc472571165790b3775d0e8531bbce073de6"
     },
     {
       "id": "sezonlukdizi",
       "name": "SezonlukDizi",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Güncel ve eski diziler, dublaj ve altyazılı",
       "author": "Eren",
       "language": "tr",
@@ -317,7 +317,7 @@
         "search": 600,
         "details": 21600
       },
-      "sha256": "e37a87744ed5f6c972a66a0d75f67aff07522be4f584c3a52d5f7704f4cd488f"
+      "sha256": "3a6acd87fd4c7a75b23c0aadf4a1280efe0f20f7da7da11a3dd1b72b97a7bed1"
     }
   ]
 }

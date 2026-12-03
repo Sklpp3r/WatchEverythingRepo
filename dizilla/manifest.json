@@ -1,7 +1,7 @@
 {
   "id": "dizilla",
   "name": "Dizilla",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Yabancı diziler Türkçe dublaj ve altyazılı, 1080p",
   "author": "Eren",
   "language": "tr",
@@ -24,5 +24,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "83594a072193842b0cfc841520ae860bf46a396ae0e46dc651ba4e10e4ae15e6"
+  "sha256": "2f803d9ed67a75e182d346a4eb730729da3653a8bffc12b4f3c68868ee5f32bf"
 }
