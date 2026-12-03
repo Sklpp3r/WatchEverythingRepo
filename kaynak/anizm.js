@@ -30,15 +30,15 @@ const kartlar = (html, secici) => tekil(sec(html, secici).map(kart).filter(Boole
 async function puffy(watch, ad) {
   const kok = new URL(watch).origin;
   const hash = (/\/(?:watch|stream)\/([0-9a-f]{16,})/i.exec(watch) || [])[1];
-  let master = '';
-  try {
-    const h = await metin(watch, { referer: SITE + '/' });
-    const m = new RegExp('["\'](/stream/' + (hash || '[0-9a-f]+') + '/master\\.(?:txt|m3u8))["\']', 'i').exec(h)
-      || /MasterUrl\s*=\s*["']([^"']+)["']/.exec(h)
-      || /["']((?:https?:\/\/[^"']+)?\/stream\/[0-9a-f]+\/[^"']+\.(?:m3u8|txt))["']/i.exec(h);
-    if (m) master = tam(m[1], kok + '/');
-  } catch (_) {}
-  if (!master && hash) master = kok + '/stream/' + hash + '/master.txt';
+  let master = hash ? kok + '/stream/' + hash + '/master.txt' : '';
+  // Hash adresten okunamazsa oynatıcı sayfasından bul (ek istek).
+  if (!master) {
+    try {
+      const h = await metin(watch, { referer: SITE + '/' });
+      const m = /MasterUrl\s*=\s*["']([^"']+)["']/.exec(h) || /["']((?:https?:\/\/[^"']+)?\/stream\/[0-9a-f]+\/[^"']+\.(?:m3u8|txt))["']/i.exec(h);
+      if (m) master = tam(m[1], kok + '/');
+    } catch (_) {}
+  }
   if (!master) return [];
   return [baglanti(master, ad, { referer: kok + '/', origin: kok, lang: 'tr-sub', type: 'hls' })];
 }
@@ -48,9 +48,14 @@ async function oynaticiHedefi(playerUrl, referer) {
   // Önce yönlendirmeyi izlemeden Location başlığını oku (tek istek, karşı sitenin sayfasını indirmez).
   const r = await istek(playerUrl, { referer, followRedirects: false }).catch(() => null);
   let hedef = (r && r.headers && (r.headers.location || r.headers.Location)) || '';
+  // Cloudflare'li sitelerde istek uygulamanın tarayıcısından gidebilir; orada yönlendirme izlenmiş olur → r.url
+  if (!hedef && r && r.url && !/\/player\/\d+/.test(r.url) && r.url !== playerUrl) hedef = r.url;
   if (!hedef && r && r.status < 300 && r.body) {
-    const f = ilk(r.body, 'iframe[src]');
-    hedef = (f && ozn(f, 'src')) || (/location(?:\.href)?\s*=\s*["']([^"']+)["']/.exec(r.body) || [])[1] || '';
+    // Reklam/izleme iframe'lerini değil, oynatıcı iframe'ini al
+    const f = sec(r.body, 'iframe[src]').map(x => ozn(x, 'src')).find(u => u && !/google|doubleclick|facebook|youtube|counter|analytics|ads?\./i.test(u));
+    hedef = f || (/location(?:\.href)?\s*=\s*["']([^"']+)["']/.exec(r.body) || [])[1] || '';
+    // Yanıt doğrudan puffytr oynatıcısıysa (izlenmiş yönlendirme, r.url bilinmiyor)
+    if (!hedef) { const m = /https?:\/\/[a-z0-9.-]*puffytr\.[a-z]+\/(?:watch|stream)\/[0-9a-f]{16,}/i.exec(r.body); if (m) hedef = m[0]; }
   }
   if (!hedef) {
     const r2 = await istek(playerUrl, { referer }).catch(() => null);
@@ -176,9 +181,10 @@ globalThis.extension = {
       return kaynakCoz(tam(j.url), v.ad, sayfa);
     });
     // Ilk kaynak (genelde Beta Player) once; diğerleri onun ardından (ilk bağlantı beklemesin).
+    const sinirli = (p, sn, ad) => Promise.race([p, new Promise((_, red) => setTimeout(() => red(new Error(ad + ': ' + sn + ' sn içinde çözülemedi')), sn * 1000))]);
     const [ilk, ...kalan] = tekVideo;
-    const ilkIs = coz1(ilk).catch(() => []);
-    const digerleri = ilkIs.then(() => Promise.allSettled(kalan.map(coz1)));
+    const ilkIs = sinirli(coz1(ilk), 25, ilk.ad).catch(e => { kayit('[' + AD + '] ' + e.message); return []; });
+    const digerleri = ilkIs.then(() => Promise.allSettled(kalan.map(v => sinirli(coz1(v), 20, v.ad))));
     const ilkSonuc = await ilkIs;
     if (!YAYIN && ilkSonuc.length) {
       const diger = await Promise.race([digerleri, new Promise(r => setTimeout(() => r(null), 2000))]);
