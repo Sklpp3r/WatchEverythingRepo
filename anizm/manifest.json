@@ -1,7 +1,7 @@
 {
   "id": "anizm",
   "name": "Anizm",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler",
   "author": "Eren",
   "language": "tr",
@@ -24,5 +24,5 @@
     "search": 600,
     "details": 21600
   },
-  "sha256": "0e275062e88a4a97f2f6b1678ea32633962ccb2126ad3e3dcdd86c3e480b7e6d"
+  "sha256": "efd2c34c99b5d35b8e3b2939adbbdca7abc6e23af021d238c2c4516eeb4ed7a6"
 }

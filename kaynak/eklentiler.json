@@ -5,7 +5,7 @@
   "domainsUrl": "https://raw.githubusercontent.com/Sklpp3r/WatchEverythingRepo/main/alanlar.json",
   "plugins": [
     {
-      "id": "anizm", "name": "Anizm", "version": "1.2.6", "testArama": "one piece",
+      "id": "anizm", "name": "Anizm", "version": "1.2.7", "testArama": "one piece",
       "baseUrl": "https://anizm.net",
       "supportedTypes": ["anime"],
       "description": "Türkçe altyazılı anime; yeni bölümler ve popüler seriler"

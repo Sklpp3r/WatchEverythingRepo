@@ -1,4 +1,4 @@
-// Anizm — Vanta eklentisi (sürüm 1.2.6)
+// Anizm — Vanta eklentisi (sürüm 1.2.7)
 // Bu dosya gelistirme/derle.js ile üretildi; düzenlemeyi kaynak/anizm.js üzerinde yapın.
 (() => {
 'use strict';
@@ -514,7 +514,7 @@ async function oynaticiHedefi(playerUrl, referer) {
 // (puffytr, ok.ru …) yönlendirmesi CORS'a takılır ("Failed to fetch"). Bir kez olunca /player'lar doğrudan
 // host.sniff ile (sayfa gizli tarayıcıda gerçekten açılır) çözülür.
 let YONLENDIRME_OKUNMUYOR = false;
-const SNIFF_DESENI = 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|\\.m3u8|\\.mpd|\\.mp4|ok\\.ru/videoembed|vidmoly\\.[a-z]+/|filemoon|byse|voe\\.|uqload|abyss|short\\.icu|streamtape|dood|vids\\.st/e/|upbolt|streamcash|drive\\.google';
+const SNIFF_DESENI = 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|anizmplayer\\.[a-z]+/video/[0-9a-zA-Z]{16,}|\\.m3u8|\\.mpd|\\.mp4|ok\\.ru/videoembed|vidmoly\\.[a-z]+/|filemoon|byse|voe\\.|uqload|abyss|short\\.icu|streamtape|dood|vids\\.st/e/|upbolt|streamcash|drive\\.google';
 let SNIFF_DURUM = '';
 async function sniffHedef(playerUrl, referer, desen) {
   if (typeof host.sniff !== 'function') { SNIFF_DURUM = 'host.sniff yok'; return null; }
@@ -622,9 +622,13 @@ globalThis.extension = {
     // 0) En hızlı yol: bölüm sayfasını gizli tarayıcıda aç; sayfanın kendiliğinden yüklediği varsayılan oynatıcıyı
     //    (Beta Player → puffytr) yakala. /player yönlendirmesi ve CORS sorunu yok.
     const varsayilanIs = (async () => {
-      const s = await sniffHedef(sayfa, SITE + '/', 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|\\.m3u8|master\\.txt');
+      // Varsayılan oynatıcı: yeni bölümlerde puffytr (Beta Player), eskilerde anizmplayer.com (FirePlayer).
+      const s = await sniffHedef(sayfa, SITE + '/', 'puffytr\\.[a-z]+/(?:watch|stream)/[0-9a-f]{16,}|anizmplayer\\.[a-z]+/video/[0-9a-zA-Z]{16,}|\\.m3u8|master\\.txt');
       if (!s) return [];
       if (/puffytr\./i.test(s.url)) return puffy(s.url, AD + ' - Beta Player');
+      // anizmplayer: master.txt Cloudflare çerezi ister; imzalı adresi FirePlayer getVideo'dan al (host.request CF'yi çözer)
+      const ap = /https?:\/\/[^/]*anizmplayer\.[a-z]+\/(?:video\/|cdn\/hls\/)/i.exec(s.url);
+      if (ap && /\/video\//.test(s.url)) return genelCozucu(s.url, SITE + '/', AD + ' - AnizmPlayer');
       const h = s.headers || {};
       return [baglanti(s.url, AD, { headers: h, referer: h.Referer || h.referer || sayfa })];
     })().catch(() => []);
